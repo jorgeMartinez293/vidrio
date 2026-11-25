@@ -32,11 +32,14 @@ struct TranscriptTail {
 enum SubagentViewer {
     static let flag = "--agent-view"
 
-    static func run(transcriptPath: String) -> Never {
+    /// `fallbackTitle` names the pane until the transcript's description is known. The pane's
+    /// working state is set by the app, not here: a late `working` would undo its `done`.
+    static func run(transcriptPath: String, fallbackTitle: String?) -> Never {
         let metaPath = String(transcriptPath.dropLast(".jsonl".count)) + ".meta.json"
         var tail = TranscriptTail(path: transcriptPath)
         var titled = false
-        write("\u{1B}]7771;working\u{07}")
+        var finished = false
+        if let fallbackTitle, !fallbackTitle.isEmpty { setTitle(fallbackTitle) }
         while true {
             let lines = tail.readNewLines().flatMap(TranscriptRenderer.render)
             if !lines.isEmpty { write(lines.joined(separator: "\n") + "\n") }
@@ -44,16 +47,21 @@ enum SubagentViewer {
             let meta = (try? Data(contentsOf: URL(fileURLWithPath: metaPath)))
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             if !titled, let description = meta?["description"] as? String, !description.isEmpty {
-                write("\u{1B}]2;\(description)\u{07}")
+                setTitle(description)
                 titled = true
             }
             // Only once the last lines are out; `lines` is empty when nothing new was read.
-            if meta?["finished"] as? Bool == true, lines.isEmpty {
+            if !finished, meta?["finished"] as? Bool == true, lines.isEmpty {
                 write("\n\u{1B}[2m✓ finished\u{1B}[0m\n\u{1B}]7771;done\u{07}")
-                while true { sleep(3600) }
+                finished = true
             }
-            usleep(250_000)
+            // Keeps reading after the end, slowly, in case the last lines land after `finished`.
+            usleep(finished ? 2_000_000 : 250_000)
         }
+    }
+
+    private static func setTitle(_ title: String) {
+        write("\u{1B}]2;\(TranscriptRenderer.sanitized(title))\u{07}")
     }
 
     private static func write(_ text: String) {

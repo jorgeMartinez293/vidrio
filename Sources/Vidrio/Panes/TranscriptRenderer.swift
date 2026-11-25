@@ -19,7 +19,7 @@ enum TranscriptRenderer {
         switch (json["type"] as? String, message["content"]) {
         case ("user", let prompt as String):
             return prompt.split(separator: "\n", omittingEmptySubsequences: false).prefix(3)
-                .map { "\(dim)› \(truncated(String($0), 200))\(reset)" }
+                .map { "\(dim)› \(truncated(sanitized(String($0)), 200))\(reset)" }
         case ("assistant", let blocks as [[String: Any]]):
             return blocks.flatMap(assistantLines)
         case ("user", let blocks as [[String: Any]]):
@@ -33,15 +33,15 @@ enum TranscriptRenderer {
         switch block["type"] as? String {
         case "text":
             guard let text = block["text"] as? String, !text.isEmpty else { return [] }
-            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { sanitized(String($0)) }
             return ["● " + lines[0]] + lines.dropFirst()
         case "tool_use":
-            let name = block["name"] as? String ?? "Tool"
+            let name = sanitized(block["name"] as? String ?? "Tool")
             let input = block["input"] as? [String: Any] ?? [:]
             let argument = argumentKeys.lazy.compactMap { input[$0] as? String }.first
                 ?? input.keys.sorted().lazy.compactMap { input[$0] as? String }.first
                 ?? ""
-            return ["\(green)●\(reset) \(bold)\(name)\(reset)(\(truncated(firstLine(argument), 100)))"]
+            return ["\(green)●\(reset) \(bold)\(name)\(reset)(\(truncated(sanitized(firstLine(argument)), 100)))"]
         default:
             return []
         }
@@ -55,10 +55,19 @@ enum TranscriptRenderer {
         case let parts as [[String: Any]]: text = parts.lazy.compactMap { $0["text"] as? String }.first ?? ""
         default: text = ""
         }
-        let summary = truncated(firstLine(text), 100)
+        let summary = truncated(sanitized(firstLine(text)), 100)
         return block["is_error"] as? Bool == true
             ? "\(red)  ⎿ ✗ \(summary)\(reset)"
             : "\(dim)  ⎿ \(summary)\(reset)"
+    }
+
+    /// Drops control characters (C0 except tab, DEL, C1). Transcripts hold text from files
+    /// and web pages; their escape sequences would otherwise reach the pane's OSC handlers.
+    static func sanitized(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { scalar in
+            let v = scalar.value
+            return (v >= 0x20 || v == 0x09) && !(0x7F...0x9F).contains(v)
+        }))
     }
 
     private static func firstLine(_ text: String) -> String {

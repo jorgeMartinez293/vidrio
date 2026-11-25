@@ -43,6 +43,18 @@ struct SubagentEventTests {
         #expect(!reopened)
     }
 
+    @Test func testTrackerForgetsEndedParent() {
+        var tracker = SubagentTracker()
+        _ = tracker.start(agentID: "a", parentPaneID: "p")
+        _ = tracker.start(agentID: "b", parentPaneID: "q")
+        let forgotten = tracker.forget(parentPaneID: "p")
+        let stoppedA = tracker.stop(agentID: "a")
+        let stoppedB = tracker.stop(agentID: "b")
+        #expect(forgotten == ["a"])
+        #expect(stoppedA == nil)
+        #expect(stoppedB?.wasLast == true)
+    }
+
     @Test func testTrackerCountsPerParent() {
         var tracker = SubagentTracker()
         _ = tracker.start(agentID: "a", parentPaneID: "p")
@@ -101,6 +113,19 @@ struct TranscriptRendererTests {
         #expect(TranscriptRenderer.render(#"{"type":"future-thing"}"#).isEmpty)
         #expect(TranscriptRenderer.render("{not json").isEmpty)
         #expect(TranscriptRenderer.render("").isEmpty)
+    }
+
+    @Test func testStripsControlSequencesFromTranscript() {
+        let hostile = "hi\u{1B}]9;pwned\u{07}\u{9B}2J\tok"
+        let text = line(["type": "assistant", "message": ["content": [["type": "text", "text": hostile]]]])
+        let result = line(["type": "user", "message": ["content": [["type": "tool_result", "content": hostile]]]])
+        let tool = line(["type": "assistant", "message": ["content": [
+            ["type": "tool_use", "name": "X\u{1B}]52;c;Zm9v\u{07}", "input": ["command": hostile]],
+        ]]])
+        #expect(TranscriptRenderer.render(text).map(plain) == ["● hi]9;pwned2J\tok"])
+        #expect(TranscriptRenderer.render(result).map(plain) == ["  ⎿ hi]9;pwned2J\tok"])
+        #expect(TranscriptRenderer.render(tool).map(plain) == ["● X]52;c;Zm9v(hi]9;pwned2J\tok)"])
+        #expect(TranscriptRenderer.sanitized("a\u{1B}b\u{7F}c\u{85}d") == "abcd")
     }
 
     @Test func testTruncatesPrompt() {

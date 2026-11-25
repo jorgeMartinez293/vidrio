@@ -102,6 +102,7 @@ final class AttentionCenter: NSObject {
     func apply(_ report: AgentStateReport, to pane: TerminalViewController) {
         let previous = pane.agentState
         pane.agentState = report.state
+        if report.state == nil { SubagentPanes.shared.parentEnded(pane) }
         guard report.state != previous else { return }
         switch report.state {
         case .waiting: notify(pane, message: TerminalMessage(title: pane.displayTitle, body: "Needs your input"))

@@ -38,11 +38,21 @@ final class SubagentPanes {
               tracker.start(agentID: event.agentID, parentPaneID: event.parentPaneID)
         else { return }
         let pane = grid.addPane(
-            command: ScriptLaunch(executable: executable, args: [SubagentViewer.flag, event.transcriptPath]),
+            command: ScriptLaunch(executable: executable, args: [SubagentViewer.flag, event.transcriptPath, event.agentType]),
             takeFocus: false
         )
         panes.setObject(pane, forKey: event.agentID as NSString)
         AttentionCenter.shared.apply(AgentStateReport(state: .working), to: pane)
+    }
+
+    /// The parent's Claude session ended: subagents still marked running will never stop.
+    func parentEnded(_ parent: TerminalViewController) {
+        for id in tracker.forget(parentPaneID: parent.paneID) {
+            if let pane = panes.object(forKey: id as NSString) {
+                AttentionCenter.shared.apply(AgentStateReport(state: .done), to: pane)
+            }
+            panes.removeObject(forKey: id as NSString)
+        }
     }
 
     private func stop(_ event: SubagentEvent) {

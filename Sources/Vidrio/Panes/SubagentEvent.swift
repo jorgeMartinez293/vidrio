@@ -50,6 +50,14 @@ struct SubagentTracker {
         return true
     }
 
+    /// Drops the running agents of a parent whose Claude session ended: their stop may
+    /// never come. Returns their ids.
+    mutating func forget(parentPaneID: String) -> [String] {
+        let ids = running.filter { $0.value == parentPaneID }.map(\.key).sorted()
+        ids.forEach { running[$0] = nil }
+        return ids
+    }
+
     /// Nil for an agent that isn't running. `wasLast`: its parent has none left.
     mutating func stop(agentID: String) -> (parentPaneID: String, wasLast: Bool)? {
         guard let parent = running.removeValue(forKey: agentID) else { return nil }
