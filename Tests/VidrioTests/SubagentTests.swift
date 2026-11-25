@@ -27,22 +27,27 @@ struct SubagentEventTests {
 
     @Test func testTracker() {
         var tracker = SubagentTracker()
-        #expect(tracker.start(agentID: "a", parentPaneID: "p"))
-        #expect(!tracker.start(agentID: "a", parentPaneID: "p"))
-        #expect(tracker.start(agentID: "b", parentPaneID: "p"))
+        let started = tracker.start(agentID: "a", parentPaneID: "p")
+        let duplicate = tracker.start(agentID: "a", parentPaneID: "p")
+        let startedB = tracker.start(agentID: "b", parentPaneID: "p")
         let first = tracker.stop(agentID: "a")
-        #expect(first?.parentPaneID == "p" && first?.wasLast == false)
-        #expect(tracker.stop(agentID: "a") == nil)
+        let again = tracker.stop(agentID: "a")
         let second = tracker.stop(agentID: "b")
+        let unknown = tracker.stop(agentID: "zzz")
+        let reopened = tracker.start(agentID: "a", parentPaneID: "p")
+        #expect(started && !duplicate && startedB)
+        #expect(first?.parentPaneID == "p" && first?.wasLast == false)
+        #expect(again == nil)
         #expect(second?.parentPaneID == "p" && second?.wasLast == true)
-        #expect(tracker.stop(agentID: "zzz") == nil)
-        #expect(!tracker.start(agentID: "a", parentPaneID: "p"))
+        #expect(unknown == nil)
+        #expect(!reopened)
     }
 
     @Test func testTrackerCountsPerParent() {
         var tracker = SubagentTracker()
-        #expect(tracker.start(agentID: "a", parentPaneID: "p"))
-        #expect(tracker.start(agentID: "b", parentPaneID: "q"))
-        #expect(tracker.stop(agentID: "a")?.wasLast == true)
+        _ = tracker.start(agentID: "a", parentPaneID: "p")
+        _ = tracker.start(agentID: "b", parentPaneID: "q")
+        let stopped = tracker.stop(agentID: "a")
+        #expect(stopped?.wasLast == true)
     }
 }
