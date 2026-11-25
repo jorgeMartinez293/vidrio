@@ -53,9 +53,17 @@ struct TerminalSettings: Codable, Equatable {
     var shortcuts: [String: String]
     var quickTerminalEnabled: Bool
     var quickTerminalShortcut: String
+    /// Claude Code subagent types that don't get a pane of their own.
+    var subagentPaneExclusions: [String]
 
     static let defaultScrollbackLines = 10_000
     static let defaultQuickTerminalShortcut = "ctrl+option+space"
+    static let defaultSubagentPaneExclusions = ["web-fetch"]
+
+    /// Agent types typed as a comma-separated list.
+    static func agentTypes(from text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
 
     // Valid ranges.
     static let scrollbackRange = 0...100_000
@@ -101,7 +109,8 @@ struct TerminalSettings: Codable, Equatable {
         editorCommand: String = "",
         shortcuts: [String: String] = [:],
         quickTerminalEnabled: Bool = false,
-        quickTerminalShortcut: String = TerminalSettings.defaultQuickTerminalShortcut
+        quickTerminalShortcut: String = TerminalSettings.defaultQuickTerminalShortcut,
+        subagentPaneExclusions: [String] = TerminalSettings.defaultSubagentPaneExclusions
     ) {
         self.cols = cols
         self.rows = rows
@@ -125,6 +134,7 @@ struct TerminalSettings: Codable, Equatable {
         self.shortcuts = shortcuts
         self.quickTerminalEnabled = quickTerminalEnabled
         self.quickTerminalShortcut = quickTerminalShortcut
+        self.subagentPaneExclusions = subagentPaneExclusions
     }
 
     /// Decodes missing fields to their default value (via `decodeIfPresent`) so
@@ -156,6 +166,7 @@ struct TerminalSettings: Codable, Equatable {
         self.shortcuts = try c.decodeIfPresent([String: String].self, forKey: .shortcuts) ?? d.shortcuts
         self.quickTerminalEnabled = try c.decodeIfPresent(Bool.self, forKey: .quickTerminalEnabled) ?? d.quickTerminalEnabled
         self.quickTerminalShortcut = try c.decodeIfPresent(String.self, forKey: .quickTerminalShortcut) ?? d.quickTerminalShortcut
+        self.subagentPaneExclusions = try c.decodeIfPresent([String].self, forKey: .subagentPaneExclusions) ?? d.subagentPaneExclusions
         self = self.clamped()
     }
 
