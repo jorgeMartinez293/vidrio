@@ -39,21 +39,32 @@ enum SubagentViewer {
         var tail = TranscriptTail(path: transcriptPath)
         var titled = false
         var finished = false
+        var status = SubagentStatus()
+        var sent: SubagentStatus?
         if let fallbackTitle, !fallbackTitle.isEmpty { setTitle(fallbackTitle) }
         while true {
-            let lines = tail.readNewLines().flatMap(TranscriptRenderer.render)
+            let raw = tail.readNewLines()
+            raw.forEach { status.apply(line: $0) }
+            let lines = raw.flatMap(TranscriptRenderer.render)
             if !lines.isEmpty { write(lines.joined(separator: "\n") + "\n") }
 
             let meta = (try? Data(contentsOf: URL(fileURLWithPath: metaPath)))
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            // `finished` waits for the loop below, so the header's end time follows the last lines.
+            if let meta { status.apply(meta: finished ? meta : meta.filter { $0.key != "finished" }) }
             if !titled, let description = meta?["description"] as? String, !description.isEmpty {
                 setTitle(description)
                 titled = true
             }
             // Only once the last lines are out; `lines` is empty when nothing new was read.
             if !finished, meta?["finished"] as? Bool == true, lines.isEmpty {
-                write("\n\u{1B}[2m✓ finished\u{1B}[0m\n\u{1B}]7771;done\u{07}")
+                write("\n\u{1B}[2mfinished\u{1B}[0m\n\u{1B}]7771;done\u{07}")
                 finished = true
+                if let meta { status.apply(meta: meta) }
+            }
+            if status != sent {
+                write("\u{1B}]\(SubagentStatus.oscCode);\(status.oscPayload())\u{07}")
+                sent = status
             }
             // Keeps reading after the end, slowly, in case the last lines land after `finished`.
             usleep(finished ? 2_000_000 : 250_000)

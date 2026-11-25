@@ -17,9 +17,8 @@ enum TranscriptRenderer {
               let message = json["message"] as? [String: Any]
         else { return [] }
         switch (json["type"] as? String, message["content"]) {
-        case ("user", let prompt as String):
-            return prompt.split(separator: "\n", omittingEmptySubsequences: false).prefix(3)
-                .map { "\(dim)› \(truncated(sanitized(String($0)), 200))\(reset)" }
+        case ("user", _ as String):
+            return [] // The prompt is shown in the pane's header.
         case ("assistant", let blocks as [[String: Any]]):
             return blocks.flatMap(assistantLines)
         case ("user", let blocks as [[String: Any]]):
@@ -65,7 +64,7 @@ enum TranscriptRenderer {
         }
         let summary = truncated(sanitized(firstLine(text)), 100)
         return block["is_error"] as? Bool == true
-            ? "\(red)  ⎿ ✗ \(summary)\(reset)"
+            ? "\(red)  ⎿ error: \(summary)\(reset)"
             : "\(dim)  ⎿ \(summary)\(reset)"
     }
 

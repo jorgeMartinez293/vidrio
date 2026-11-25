@@ -100,7 +100,8 @@ struct TranscriptRendererTests {
             ["type": "tool_result", "content": "boom\nstack", "is_error": true],
         ]]])
         let out = TranscriptRenderer.render(error)
-        #expect(out.map(plain) == ["  ⎿ ✗ boom"])
+        #expect(out.map(plain) == ["  ⎿ error: boom"])
+        #expect(out.first?.contains("✗") == false)
         #expect(out.first?.contains("\u{1B}[31m") == true)
         let blocks = line(["type": "user", "message": ["content": [
             ["type": "tool_result", "content": [["type": "text", "text": "ok\nrest"]]],
@@ -128,10 +129,8 @@ struct TranscriptRendererTests {
         #expect(TranscriptRenderer.sanitized("a\u{1B}b\u{7F}c\u{85}d") == "abcd")
     }
 
-    @Test func testTruncatesPrompt() {
-        let prompt = String(repeating: "x", count: 300) + "\nb\nc\nd"
-        let out = TranscriptRenderer.render(line(["type": "user", "message": ["content": prompt]])).map(plain)
-        #expect(out == ["› " + String(repeating: "x", count: 200) + "…", "› b", "› c"])
+    @Test func testDropsPromptNowShownInHeader() {
+        #expect(TranscriptRenderer.render(line(["type": "user", "message": ["content": "Find X\nmore"]])).isEmpty)
     }
 }
 
