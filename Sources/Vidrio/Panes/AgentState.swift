@@ -23,6 +23,8 @@ struct AgentStateReport: Equatable {
 enum AgentHooks {
     private static let home = FileManager.default.homeDirectoryForCurrentUser
     static let stateDirectory = home.appendingPathComponent(".config/vidrio/agent-state")
+    /// Raw `SubagentStart`/`SubagentStop` hook input, one file per event.
+    static let subagentDirectory = stateDirectory.appendingPathComponent("subagents")
     static let scriptFile = home.appendingPathComponent(".config/vidrio/bin/vidrio-agent-state")
     static let claudeSettingsFile = home.appendingPathComponent(".claude/settings.json")
 
@@ -34,6 +36,8 @@ enum AgentHooks {
         ("Notification", "waiting"),
         ("Stop", "done"),
         ("SessionEnd", "ended"),
+        ("SubagentStart", "subagent-start"),
+        ("SubagentStop", "subagent-stop"),
     ]
 
     enum HookError: LocalizedError {
@@ -56,6 +60,13 @@ enum AgentHooks {
       case "$input" in *idle_prompt*|*"waiting for your input"*) exit 0 ;; esac
     fi
     dir="$HOME/.config/vidrio/agent-state"
+    # Subagent events pass the hook input through; the app parses it. $$ keeps names unique.
+    case "$1" in subagent-start|subagent-stop)
+      mkdir -p "$dir/subagents"
+      name="$VIDRIO_PANE_ID.$(date +%s).$$.${1#subagent-}"
+      printf '%s' "$input" > "$dir/subagents/.$name" && mv "$dir/subagents/.$name" "$dir/subagents/$name"
+      exit 0 ;;
+    esac
     mkdir -p "$dir"
     tmp="$dir/.$VIDRIO_PANE_ID.$$"
     printf '%s\\n' "$1" > "$tmp" && mv "$tmp" "$dir/$VIDRIO_PANE_ID"
