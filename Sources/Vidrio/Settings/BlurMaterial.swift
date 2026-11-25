@@ -1,7 +1,9 @@
 import AppKit
 
 /// User-selectable blur presets. Each maps to an NSVisualEffectView material,
-/// except `.none` which means "no blur" (the visual effect view is hidden).
+/// except `.none` which means "no blur" (the backdrop is hidden). On macOS
+/// 26+ the backdrop is Liquid Glass, so only `.none` versus anything else
+/// matters there (see `BackdropView`).
 enum BlurMaterial: String, Codable, CaseIterable {
     case hudWindow
     case popover
@@ -28,11 +30,11 @@ enum BlurMaterial: String, Codable, CaseIterable {
         switch self {
         case .hudWindow: return "HUD"
         case .popover: return "Popover"
-        case .sidebar: return "Barra lateral"
-        case .fullScreenUI: return "Pantalla completa"
-        case .underWindowBackground: return "Bajo ventana"
-        case .menu: return "Menú"
-        case .none: return "Ninguno"
+        case .sidebar: return "Sidebar"
+        case .fullScreenUI: return "Full Screen"
+        case .underWindowBackground: return "Under Window"
+        case .menu: return "Menu"
+        case .none: return "None"
         }
     }
 }

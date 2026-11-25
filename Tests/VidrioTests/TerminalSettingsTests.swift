@@ -96,6 +96,19 @@ struct TerminalSettingsTests {
         #expect(decoded.rows == 5)
         #expect(abs(decoded.opacity - 1.0) < 0.001)
         #expect(abs(decoded.fontSize - 48) < 0.001)
+        // Fields added later fall back to their defaults when absent.
+        #expect(abs(decoded.dimFactor - 0.5) < 0.001)
+        #expect(decoded.secondaryTextColor == nil)
+    }
+
+    @Test func testSecondaryTextColorRoundTripAndDimClamp() throws {
+        var s = TerminalSettings.defaults
+        s.secondaryTextColor = RGBAColor(red: 0.2, green: 0.2, blue: 0.1, alpha: 1)
+        s.dimFactor = 7
+        let data = try JSONEncoder().encode(s)
+        let decoded = try JSONDecoder().decode(TerminalSettings.self, from: data)
+        #expect(decoded.secondaryTextColor == s.secondaryTextColor)
+        #expect(abs(decoded.dimFactor - 1) < 0.001)
     }
 
     @Test func testClampedMethodEnforcesBounds() {
@@ -105,5 +118,36 @@ struct TerminalSettingsTests {
         let c = s.clamped()
         #expect(c.cols == 20)
         #expect(abs(c.opacity - 0) < 0.001)
+    }
+
+    @Test func testDragModifiersDefaultAndStayDistinct() throws {
+        // Settings saved before the drag keys existed get ⌘ and ⌥.
+        let old = try JSONDecoder().decode(TerminalSettings.self, from: Data(#"{"cols": 80}"#.utf8))
+        #expect(old.rearrangeModifier == .command)
+        #expect(old.swapModifier == .option)
+        // The same key for both is never kept.
+        let same = try JSONDecoder().decode(
+            TerminalSettings.self,
+            from: Data(#"{"rearrangeModifier": "option", "swapModifier": "option"}"#.utf8)
+        )
+        #expect(same.rearrangeModifier == .option)
+        #expect(same.swapModifier == .command)
+    }
+}
+
+struct SubagentExclusionSettingsTests {
+    @Test func testSubagentExclusionsDefaultAndDecode() throws {
+        #expect(TerminalSettings.defaults.subagentPaneExclusions == ["web-fetch"])
+        let old = try JSONDecoder().decode(TerminalSettings.self, from: Data("{}".utf8))
+        #expect(old.subagentPaneExclusions == ["web-fetch"])
+        let custom = try JSONDecoder().decode(
+            TerminalSettings.self, from: Data(#"{"subagentPaneExclusions":["Explore"]}"#.utf8)
+        )
+        #expect(custom.subagentPaneExclusions == ["Explore"])
+    }
+
+    @Test func testParsesCommaSeparatedAgentTypes() {
+        #expect(TerminalSettings.agentTypes(from: " web-fetch, Explore ,,") == ["web-fetch", "Explore"])
+        #expect(TerminalSettings.agentTypes(from: "") == [])
     }
 }
