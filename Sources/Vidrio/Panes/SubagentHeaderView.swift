@@ -35,7 +35,8 @@ struct HeaderLayout: Equatable {
         while layout.height(lineHeight: lineHeight) > limit, layout.rightLines > 2 { layout.rightLines -= 1 }
         if layout.height(lineHeight: lineHeight) > limit { layout.promptLines = 0 }
 
-        let spriteRoom = layout.rightBlock(lineHeight: lineHeight) + 2 * padding(lineHeight: lineHeight)
+        // Inside the box with a 2 pt margin, so sprites that fill their top row clear the stroke.
+        let spriteRoom = layout.rightBlock(lineHeight: lineHeight) + 2 * padding(lineHeight: lineHeight) - 4
         layout.spriteScale = max(1, Int(spriteRoom / 10))
         let textWidth = paneWidth - layout.textX(charWidth: charWidth) - charWidth
         layout.showSprite = charWidth > 0 && textWidth >= 16 * charWidth
@@ -113,6 +114,10 @@ final class SubagentHeaderView: NSView {
 
     override func layout() {
         super.layout()
+        refreshLayout()
+    }
+
+    func refreshLayout() {
         let fresh = computeLayout()
         if fresh != layoutCache {
             layoutCache = fresh

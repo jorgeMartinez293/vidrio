@@ -37,11 +37,11 @@ final class SubagentPanes {
               let executable = Bundle.main.executablePath,
               let crab = tracker.start(agentID: event.agentID, parentPaneID: event.parentPaneID)
         else { return }
-        _ = crab // Task 6 hands it to the pane.
         let pane = grid.addPane(
             command: ScriptLaunch(executable: executable, args: [SubagentViewer.flag, event.transcriptPath, event.agentType]),
             takeFocus: false
         )
+        pane.showSubagentHeader(crab: crab, fallbackWork: event.agentType)
         panes.setObject(pane, forKey: event.agentID as NSString)
         AttentionCenter.shared.apply(AgentStateReport(state: .working), to: pane)
     }

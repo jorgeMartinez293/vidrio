@@ -9,7 +9,7 @@ struct SubagentHeaderLayoutTests {
 
     @Test func testRoomyPaneShowsEverything() {
         let l = layout(800, 600)
-        #expect(l == HeaderLayout(showSprite: true, spriteScale: 8, rightLines: 4, promptLines: 2))
+        #expect(l == HeaderLayout(showSprite: true, spriteScale: 7, rightLines: 4, promptLines: 2))
     }
 
     @Test func testNarrowPaneHidesSprite() {

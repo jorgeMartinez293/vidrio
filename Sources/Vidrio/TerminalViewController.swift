@@ -167,7 +167,9 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         backdropView.apply(showsBackdrop ? settings.blurMaterial : .none)
     }
 
+    /// Top of the pane's content: the terminal's top, or the subagent header's when it has one.
     private var terminalTopConstraint: NSLayoutConstraint!
+    private var subagentHeader: SubagentHeaderView?
     private var terminalLeadingConstraint: NSLayoutConstraint!
     private var terminalTrailingConstraint: NSLayoutConstraint!
     private var terminalBottomConstraint: NSLayoutConstraint!
@@ -219,6 +221,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
 
     override func viewDidLayout() {
         super.viewDidLayout()
+        subagentHeader?.refreshLayout() // Its layout follows the pane's height, not only its own width.
         // Start the shell process only after the first layout pass so the
         // terminal view has its final dimensions and the PTY is initialized
         // with the correct rows/cols count.
@@ -372,6 +375,11 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         onText(9) { pane, text in pane.receive(TerminalNotificationParser.parseOSC9(text)) }
         onText(777) { pane, text in pane.receive(TerminalNotificationParser.parseOSC777(text)) }
         onText(99) { pane, text in pane.receive(pane.kittyNotifications.feed(text)) }
+        // Only subagent panes have a header; any other program printing this is ignored.
+        onText(SubagentStatus.oscCode) { pane, text in
+            guard let header = pane.subagentHeader, let status = SubagentStatus.parse(oscPayload: text) else { return }
+            header.status = status
+        }
         onText(Self.agentStateOSCCode) { pane, text in
             guard let report = AgentStateReport.parse(text) else { return }
             AttentionCenter.shared.apply(report, to: pane)
@@ -695,6 +703,33 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         let size = CGFloat(min(max(settings.fontSize + fontOffset, range.lowerBound), range.upperBound))
         terminalView.font = NSFont(name: settings.fontName, size: size)
             ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        styleSubagentHeader()
+    }
+
+    /// Turns this pane into a subagent pane: `crab`'s header sits above the log, and the
+    /// pane takes `OSC 7772` status. Call after the view loads, before the first layout.
+    func showSubagentHeader(crab: Int, fallbackWork: String) {
+        guard subagentHeader == nil else { return }
+        let header = SubagentHeaderView(crab: CrabSprites.crab(crab))
+        header.fallbackWork = fallbackWork
+        header.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(header)
+        terminalTopConstraint.isActive = false
+        terminalTopConstraint = header.topAnchor.constraint(equalTo: view.topAnchor, constant: topInset)
+        NSLayoutConstraint.activate([
+            terminalTopConstraint,
+            header.leadingAnchor.constraint(equalTo: terminalView.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: terminalView.trailingAnchor),
+            terminalView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
+        ])
+        subagentHeader = header
+        styleSubagentHeader()
+    }
+
+    private func styleSubagentHeader() {
+        guard let subagentHeader else { return }
+        let text = settings.textColor.nsColor
+        subagentHeader.apply(font: terminalView.font, text: text, secondary: settings.secondaryTextColor?.nsColor ?? text)
     }
 
     // MARK: - Colors
