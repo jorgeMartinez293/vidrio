@@ -120,6 +120,11 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     /// interactive shell. Used when vidrio is opened with a file
     /// (Launch Services `application(_:openFiles:)`).
     var scriptPath: String?
+    /// If set, the pane runs this program instead of a shell, as a subagent pane does.
+    /// Unlike `scriptPath`, its exit is handled like a shell's.
+    var command: ScriptLaunch?
+    /// False for panes opened in the background, which must not take the keyboard.
+    var takesFocusOnAppear = true
     /// Appearance/launch settings applied at setup. Injected by AppDelegate
     /// before the view loads; defaults reproduce the original hardcoded look.
     var settings: TerminalSettings = .defaults
@@ -219,7 +224,13 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         // with the correct rows/cols count.
         guard !processStarted else { return }
         processStarted = true
-        if let scriptPath {
+        if let command {
+            terminalView.startProcess(
+                executable: command.executable,
+                args: command.args,
+                environment: shellEnvironment
+            )
+        } else if let scriptPath {
             // The window closes by itself when this succeeds; on failure it
             // stays open so the error can be read (see `processTerminated`).
             let launch = ScriptLaunch.resolve(path: scriptPath)
@@ -250,6 +261,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
 
     override func viewDidAppear() {
         super.viewDidAppear()
+        guard takesFocusOnAppear else { return }
         view.window?.makeFirstResponder(terminalView)
     }
 
@@ -947,7 +959,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     /// alternate screen buffer (vim, htop, claude, ...) where injected text would land in the
     /// TUI instead of at a shell prompt.
     func refreshSerenoGreeter() {
-        guard !isClosing, processStarted, scriptPath == nil,
+        guard !isClosing, processStarted, scriptPath == nil, command == nil,
               terminalView.terminal.isCurrentBufferAlternate == false else { return }
         guard let spriteURL = greeterSprite else { return }
         let config = greeterConfig

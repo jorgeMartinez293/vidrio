@@ -151,17 +151,21 @@ class GridViewController: NSViewController, TerminalHosting {
 
     // MARK: - Pane lifecycle
 
+    /// Adds a pane running a shell, or `command` if given. With `takeFocus` false the
+    /// focused pane keeps the keyboard.
     @discardableResult
-    private func addPane() -> TerminalViewController {
+    func addPane(command: ScriptLaunch? = nil, takeFocus: Bool = true) -> TerminalViewController {
         exitZoom()
         let controller = TerminalViewController()
         controller.settings = settings
+        controller.command = command
+        controller.takesFocusOnAppear = takeFocus
         // A new pane continues where the focused one is working.
         if panes.indices.contains(focusedIndex) {
             controller.initialDirectory = panes[focusedIndex].controller.currentDirectory
         }
         attach(controller)
-        focusedIndex = panes.count - 1
+        if takeFocus { focusedIndex = panes.count - 1 }
         applyChrome()
 
         // Chrome (corner radius/insets) is set before controller.view is ever

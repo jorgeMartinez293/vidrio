@@ -78,6 +78,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func handleConfigChange(_ paths: [String]) {
         AttentionCenter.shared.applyAgentStateFiles(at: paths)
+        if paths.contains(where: { $0.hasPrefix(AgentHooks.subagentDirectory.path) }) {
+            SubagentPanes.shared.applyEventFiles()
+        }
         guard paths.contains(where: { $0.hasSuffix(Self.vidrioSettingsSuffix) }) else { return }
         SettingsStore.shared.reload()
         NotificationCenter.default.post(name: SettingsViewModel.storeDidChange, object: nil)
