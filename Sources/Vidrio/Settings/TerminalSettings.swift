@@ -55,8 +55,6 @@ struct TerminalSettings: Codable, Equatable {
     var quickTerminalShortcut: String
     /// Claude Code subagent types that don't get a pane of their own.
     var subagentPaneExclusions: [String]
-    /// Sprite sheet PNG for the subagent crabs (see `CrabSprites`). Empty uses the built-in ones.
-    var crabSheetPath: String
 
     static let defaultScrollbackLines = 10_000
     static let defaultQuickTerminalShortcut = "ctrl+option+space"
@@ -112,8 +110,7 @@ struct TerminalSettings: Codable, Equatable {
         shortcuts: [String: String] = [:],
         quickTerminalEnabled: Bool = false,
         quickTerminalShortcut: String = TerminalSettings.defaultQuickTerminalShortcut,
-        subagentPaneExclusions: [String] = TerminalSettings.defaultSubagentPaneExclusions,
-        crabSheetPath: String = ""
+        subagentPaneExclusions: [String] = TerminalSettings.defaultSubagentPaneExclusions
     ) {
         self.cols = cols
         self.rows = rows
@@ -138,7 +135,6 @@ struct TerminalSettings: Codable, Equatable {
         self.quickTerminalEnabled = quickTerminalEnabled
         self.quickTerminalShortcut = quickTerminalShortcut
         self.subagentPaneExclusions = subagentPaneExclusions
-        self.crabSheetPath = crabSheetPath
     }
 
     /// Decodes missing fields to their default value (via `decodeIfPresent`) so
@@ -171,7 +167,6 @@ struct TerminalSettings: Codable, Equatable {
         self.quickTerminalEnabled = try c.decodeIfPresent(Bool.self, forKey: .quickTerminalEnabled) ?? d.quickTerminalEnabled
         self.quickTerminalShortcut = try c.decodeIfPresent(String.self, forKey: .quickTerminalShortcut) ?? d.quickTerminalShortcut
         self.subagentPaneExclusions = try c.decodeIfPresent([String].self, forKey: .subagentPaneExclusions) ?? d.subagentPaneExclusions
-        self.crabSheetPath = try c.decodeIfPresent(String.self, forKey: .crabSheetPath) ?? d.crabSheetPath
         self = self.clamped()
     }
 

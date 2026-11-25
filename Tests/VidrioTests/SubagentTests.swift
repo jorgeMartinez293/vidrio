@@ -45,8 +45,8 @@ struct SubagentEventTests {
 
     @Test func testCrabRoundRobin() {
         var tracker = SubagentTracker()
-        let crabs = (1...13).map { tracker.start(agentID: "a\($0)", parentPaneID: "p") }
-        #expect(crabs == Array(1...12) + [1])
+        let crabs = (1...9).map { tracker.start(agentID: "a\($0)", parentPaneID: "p") }
+        #expect(crabs == Array(1...8) + [1])
         _ = tracker.forget(parentPaneID: "p")
         #expect(tracker.start(agentID: "b", parentPaneID: "p") == 2)
         #expect(tracker.start(agentID: "c", parentPaneID: "q") == 1)

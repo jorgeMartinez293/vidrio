@@ -710,7 +710,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     /// pane takes `OSC 7772` status. Call after the view loads, before the first layout.
     func showSubagentHeader(crab: Int, fallbackWork: String) {
         guard subagentHeader == nil else { return }
-        let header = SubagentHeaderView(crab: CrabSprites.crab(crab, sheetPath: settings.crabSheetPath))
+        let header = SubagentHeaderView(crab: CrabSprites.crab(crab))
         header.fallbackWork = fallbackWork
         header.onClick = { [weak self] in self?.focusTerminal() }
         header.translatesAutoresizingMaskIntoConstraints = false
