@@ -51,3 +51,61 @@ struct SubagentEventTests {
         #expect(stopped?.wasLast == true)
     }
 }
+
+struct TranscriptRendererTests {
+    private func plain(_ s: String) -> String {
+        s.replacingOccurrences(of: "\u{1B}\\[[0-9;]*m", with: "", options: .regularExpression)
+    }
+
+    private func line(_ object: [String: Any]) -> String {
+        String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+    }
+
+    @Test func testRendersToolUse() {
+        let l = line(["type": "assistant", "message": ["content": [
+            ["type": "tool_use", "name": "Bash", "input": ["command": "ls -la\nmore", "description": "List"]],
+        ]]])
+        #expect(TranscriptRenderer.render(l).map(plain) == ["● Bash(ls -la)"])
+    }
+
+    @Test func testToolUseFallsBackToFirstString() {
+        let l = line(["type": "assistant", "message": ["content": [
+            ["type": "tool_use", "name": "Custom", "input": ["count": 3, "thing": "x"]],
+            ["type": "tool_use", "name": "Empty", "input": [:] as [String: Any]],
+        ]]])
+        #expect(TranscriptRenderer.render(l).map(plain) == ["● Custom(x)", "● Empty()"])
+    }
+
+    @Test func testRendersTextAndSkipsThinking() {
+        let l = line(["type": "assistant", "message": ["content": [
+            ["type": "thinking", "thinking": ""], ["type": "text", "text": "Now the lab.\nSecond"],
+        ]]])
+        #expect(TranscriptRenderer.render(l).map(plain) == ["● Now the lab.", "Second"])
+    }
+
+    @Test func testRendersResults() {
+        let error = line(["type": "user", "message": ["content": [
+            ["type": "tool_result", "content": "boom\nstack", "is_error": true],
+        ]]])
+        let out = TranscriptRenderer.render(error)
+        #expect(out.map(plain) == ["  ⎿ ✗ boom"])
+        #expect(out.first?.contains("\u{1B}[31m") == true)
+        let blocks = line(["type": "user", "message": ["content": [
+            ["type": "tool_result", "content": [["type": "text", "text": "ok\nrest"]]],
+        ]]])
+        #expect(TranscriptRenderer.render(blocks).map(plain) == ["  ⎿ ok"])
+    }
+
+    @Test func testSkipsUnknownAndMalformed() {
+        #expect(TranscriptRenderer.render(#"{"type":"api-request","params":{}}"#).isEmpty)
+        #expect(TranscriptRenderer.render(#"{"type":"future-thing"}"#).isEmpty)
+        #expect(TranscriptRenderer.render("{not json").isEmpty)
+        #expect(TranscriptRenderer.render("").isEmpty)
+    }
+
+    @Test func testTruncatesPrompt() {
+        let prompt = String(repeating: "x", count: 300) + "\nb\nc\nd"
+        let out = TranscriptRenderer.render(line(["type": "user", "message": ["content": prompt]])).map(plain)
+        #expect(out == ["› " + String(repeating: "x", count: 200) + "…", "› b", "› c"])
+    }
+}
