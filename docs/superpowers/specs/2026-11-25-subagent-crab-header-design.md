@@ -34,8 +34,8 @@ and how far along it is, while the log keeps scrolling below.
 
 ## Non-goals
 
-- Per-tool animations or state-specific sprites (working, error, done). When the subagent
-  finishes, the sprite simply stops on its first frame.
+- Per-tool animations or state-specific sprites (working, error, done). The crab keeps its idle
+  animation after the subagent finishes (user decision).
 - Emoji anywhere in the header or the log (user decision). `●` and `⎿`, which are
   Claude Code's own text glyphs, stay.
 - Choosing or renaming crabs from Settings. Names live in code, by number.
@@ -148,8 +148,8 @@ and how far along it is, while the log keeps scrolling below.
   steps where they help, so it does not read as a pendulum (e.g. `A B A B A B A A`), and
   extra frames (a blink) are allowed where they help.
 - The animation timer runs only while the pane is visible (window visible, not occluded)
-  and stops on `finished`, showing frame A. Elapsed time ticks once a second while
-  running and freezes at `finishedAt`.
+  and keeps running after `finished` (user decision). Elapsed time ticks once a second
+  while working and freezes at `finishedAt`.
 
 ### Tests
 

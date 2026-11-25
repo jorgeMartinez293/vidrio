@@ -221,7 +221,7 @@ final class SubagentHeaderView: NSView {
     // MARK: - Animation
 
     private var currentFrame: Int {
-        status.finishedAt != nil ? 0 : crab.sequence[step % crab.sequence.count]
+        crab.sequence[step % crab.sequence.count]
     }
 
     override func viewDidMoveToWindow() {
@@ -235,9 +235,9 @@ final class SubagentHeaderView: NSView {
         contentChanged()
     }
 
-    /// Ticks only while the pane can be seen and the subagent works; also advances the clock.
+    /// Ticks only while the pane can be seen, finished or not (the clock itself freezes at `finishedAt`).
     private func updateAnimation() {
-        let run = window?.occlusionState.contains(.visible) == true && status.finishedAt == nil
+        let run = window?.occlusionState.contains(.visible) == true
         if run, animation == nil {
             animation = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
