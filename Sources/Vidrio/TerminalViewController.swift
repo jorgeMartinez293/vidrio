@@ -712,6 +712,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         guard subagentHeader == nil else { return }
         let header = SubagentHeaderView(crab: CrabSprites.crab(crab))
         header.fallbackWork = fallbackWork
+        header.onClick = { [weak self] in self?.focusTerminal() }
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
         terminalTopConstraint.isActive = false

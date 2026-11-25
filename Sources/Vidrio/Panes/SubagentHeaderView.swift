@@ -50,6 +50,8 @@ final class SubagentHeaderView: NSView {
     let crab: CrabSprite
     var status = SubagentStatus() { didSet { received = true; contentChanged() } }
     var fallbackWork = "" { didSet { needsDisplay = true } }
+    /// A click on the box focuses the pane, as a click on its log does.
+    var onClick: (() -> Void)?
 
     private var received = false
     private var font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
@@ -73,6 +75,8 @@ final class SubagentHeaderView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isFlipped: Bool { true }
+
+    override func mouseDown(with event: NSEvent) { onClick?() }
 
     func apply(font: NSFont, text: NSColor, secondary: NSColor) {
         self.font = font
