@@ -35,8 +35,9 @@ final class SubagentPanes {
               let parent = AttentionCenter.shared.pane(withID: event.parentPaneID),
               let grid = parent.view.window?.contentViewController as? GridViewController,
               let executable = Bundle.main.executablePath,
-              tracker.start(agentID: event.agentID, parentPaneID: event.parentPaneID)
+              let crab = tracker.start(agentID: event.agentID, parentPaneID: event.parentPaneID)
         else { return }
+        _ = crab // Task 6 hands it to the pane.
         let pane = grid.addPane(
             command: ScriptLaunch(executable: executable, args: [SubagentViewer.flag, event.transcriptPath, event.agentType]),
             takeFocus: false

@@ -35,12 +35,22 @@ struct SubagentEventTests {
         let second = tracker.stop(agentID: "b")
         let unknown = tracker.stop(agentID: "zzz")
         let reopened = tracker.start(agentID: "a", parentPaneID: "p")
-        #expect(started && !duplicate && startedB)
+        #expect(started == 1 && duplicate == nil && startedB == 2)
         #expect(first?.parentPaneID == "p" && first?.wasLast == false)
         #expect(again == nil)
         #expect(second?.parentPaneID == "p" && second?.wasLast == true)
         #expect(unknown == nil)
-        #expect(!reopened)
+        #expect(reopened == nil)
+    }
+
+    @Test func testCrabRoundRobin() {
+        var tracker = SubagentTracker()
+        let crabs = (1...13).map { tracker.start(agentID: "a\($0)", parentPaneID: "p") }
+        #expect(crabs == Array(1...12) + [1])
+        _ = tracker.forget(parentPaneID: "p")
+        #expect(tracker.start(agentID: "b", parentPaneID: "p") == 2)
+        #expect(tracker.start(agentID: "c", parentPaneID: "q") == 1)
+        #expect(tracker.start(agentID: "c", parentPaneID: "q") == nil)
     }
 
     @Test func testTrackerForgetsEndedParent() {

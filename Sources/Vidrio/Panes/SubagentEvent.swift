@@ -42,12 +42,16 @@ struct SubagentEvent: Equatable {
 struct SubagentTracker {
     private var running: [String: String] = [:] // agent id -> parent pane id
     private var seen: Set<String> = []
+    private var started: [String: Int] = [:] // parent pane id -> subagents started, ever
 
-    /// False for an agent already seen, so a repeated start never opens a second pane.
-    mutating func start(agentID: String, parentPaneID: String) -> Bool {
-        guard seen.insert(agentID).inserted else { return false }
+    /// The crab for the new subagent: siblings take crabs 1...12 in turn. Nil for an agent
+    /// already seen, so a repeated start never opens a second pane.
+    mutating func start(agentID: String, parentPaneID: String) -> Int? {
+        guard seen.insert(agentID).inserted else { return nil }
         running[agentID] = parentPaneID
-        return true
+        let n = started[parentPaneID, default: 0]
+        started[parentPaneID] = n + 1
+        return n % CrabSprites.all.count + 1
     }
 
     /// Drops the running agents of a parent whose Claude session ended: their stop may
