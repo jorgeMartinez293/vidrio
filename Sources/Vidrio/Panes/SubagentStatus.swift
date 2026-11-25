@@ -19,6 +19,9 @@ struct SubagentStatus: Codable, Equatable {
     var lastSeenAt: Date?
 
     static let oscCode = 7772
+    /// The header shows at most 3 lines; prompts can hold tens of KB of pasted context,
+    /// which would be re-sent on every status change and re-measured on every redraw.
+    static let promptLimit = 1000
 
     nonisolated(unsafe) private static let dateParser: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
@@ -37,7 +40,8 @@ struct SubagentStatus: Codable, Equatable {
         }
         switch (json["type"] as? String, message["content"]) {
         case ("user", let text as String):
-            prompt = text.split(separator: "\n", omittingEmptySubsequences: false)
+            let head = text.count > Self.promptLimit ? text.prefix(Self.promptLimit) + "…" : text
+            prompt = head.split(separator: "\n", omittingEmptySubsequences: false)
                 .map { TranscriptRenderer.sanitized(String($0)) }.joined(separator: "\n")
         case ("assistant", let blocks as [[String: Any]]):
             for block in blocks where block["type"] as? String == "tool_use" {

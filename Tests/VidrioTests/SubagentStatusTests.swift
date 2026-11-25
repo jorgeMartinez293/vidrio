@@ -86,6 +86,13 @@ struct SubagentStatusTests {
         #expect(status.prompt == "Next")
     }
 
+    @Test func testCapsHugePrompt() {
+        var status = SubagentStatus()
+        status.apply(line: prompt(String(repeating: "word ", count: 5000)))
+        #expect(status.prompt.count <= SubagentStatus.promptLimit + 1)
+        #expect(status.prompt.hasSuffix("…"))
+    }
+
     @Test func testIgnoresUnknownLines() {
         var status = SubagentStatus()
         status.apply(line: "not json")

@@ -53,6 +53,8 @@ final class SubagentHeaderView: NSView {
 
     private var received = false
     private var font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+    private var lineHeight: CGFloat = 16
+    private var charWidth: CGFloat = 8
     private var textColor = NSColor.textColor
     private var secondaryColor = NSColor.secondaryLabelColor
     private var layoutCache = HeaderLayout(showSprite: false, spriteScale: 1, rightLines: 4, promptLines: 0)
@@ -74,13 +76,12 @@ final class SubagentHeaderView: NSView {
 
     func apply(font: NSFont, text: NSColor, secondary: NSColor) {
         self.font = font
+        lineHeight = ceil(NSLayoutManager().defaultLineHeight(for: font))
+        charWidth = ("M" as NSString).size(withAttributes: [.font: font]).width
         textColor = text
         secondaryColor = secondary
         contentChanged()
     }
-
-    private var lineHeight: CGFloat { ceil(NSLayoutManager().defaultLineHeight(for: font)) }
-    private var charWidth: CGFloat { ("M" as NSString).size(withAttributes: [.font: font]).width }
 
     private var promptText: String { status.prompt.isEmpty ? "" : "> " + status.prompt }
 
@@ -102,14 +103,14 @@ final class SubagentHeaderView: NSView {
     }
 
     private func contentChanged() {
-        needsLayout = true
+        layoutCache = computeLayout()
         invalidateIntrinsicContentSize()
         needsDisplay = true
         updateAnimation()
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: computeLayout().height(lineHeight: lineHeight))
+        NSSize(width: NSView.noIntrinsicMetric, height: layoutCache.height(lineHeight: lineHeight))
     }
 
     override func layout() {
@@ -128,8 +129,9 @@ final class SubagentHeaderView: NSView {
 
     // MARK: - Drawing
 
+    /// Uses the layout from the last measure: a tick redraws, it never re-measures the prompt.
     override func draw(_ dirtyRect: NSRect) {
-        let layout = computeLayout()
+        let layout = layoutCache
         let lh = lineHeight, cw = charWidth, pad = HeaderLayout.padding(lineHeight: lh)
         let right = layout.rightBlock(lineHeight: lh)
 
