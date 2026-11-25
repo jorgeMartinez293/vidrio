@@ -109,3 +109,24 @@ struct TranscriptRendererTests {
         #expect(out == ["› " + String(repeating: "x", count: 200) + "…", "› b", "› c"])
     }
 }
+
+struct TranscriptTailTests {
+    @Test func testTailBuffersPartialLines() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var tail = TranscriptTail(path: url.path)
+        let missing = tail.readNewLines()
+        try Data("one\ntw".utf8).write(to: url)
+        let first = tail.readNewLines()
+        let handle = try FileHandle(forWritingTo: url)
+        handle.seekToEndOfFile()
+        handle.write(Data("o\nthree\n".utf8))
+        try handle.close()
+        let second = tail.readNewLines()
+        let third = tail.readNewLines()
+        #expect(missing.isEmpty)
+        #expect(first == ["one"])
+        #expect(second == ["two", "three"])
+        #expect(third.isEmpty)
+    }
+}
