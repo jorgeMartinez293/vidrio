@@ -37,14 +37,22 @@ enum TranscriptRenderer {
             return ["● " + lines[0]] + lines.dropFirst()
         case "tool_use":
             let name = sanitized(block["name"] as? String ?? "Tool")
-            let input = block["input"] as? [String: Any] ?? [:]
-            let argument = argumentKeys.lazy.compactMap { input[$0] as? String }.first
-                ?? input.keys.sorted().lazy.compactMap { input[$0] as? String }.first
-                ?? ""
-            return ["\(green)●\(reset) \(bold)\(name)\(reset)(\(truncated(sanitized(firstLine(argument)), 100)))"]
+            return ["\(green)●\(reset) \(bold)\(name)\(reset)(\(argument(block["input"] as? [String: Any] ?? [:])))"]
         default:
             return []
         }
+    }
+
+    /// A tool call as the log writes it, without styling: `Name(argument)`.
+    static func toolCall(name: String, input: [String: Any]) -> String {
+        "\(sanitized(name))(\(argument(input)))"
+    }
+
+    private static func argument(_ input: [String: Any]) -> String {
+        let argument = argumentKeys.lazy.compactMap { input[$0] as? String }.first
+            ?? input.keys.sorted().lazy.compactMap { input[$0] as? String }.first
+            ?? ""
+        return truncated(sanitized(firstLine(argument)), 100)
     }
 
     private static func resultLine(_ block: [String: Any]) -> String? {
