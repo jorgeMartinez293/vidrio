@@ -51,7 +51,7 @@ struct SubagentTracker {
         running[agentID] = parentPaneID
         let n = started[parentPaneID, default: 0]
         started[parentPaneID] = n + 1
-        return n % CrabSprites.all.count + 1
+        return n % CrabSprites.count + 1
     }
 
     /// Drops the running agents of a parent whose Claude session ended: their stop may

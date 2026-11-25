@@ -144,6 +144,9 @@ struct SubagentExclusionSettingsTests {
             TerminalSettings.self, from: Data(#"{"subagentPaneExclusions":["Explore"]}"#.utf8)
         )
         #expect(custom.subagentPaneExclusions == ["Explore"])
+        #expect(old.crabSheetPath == "")
+        let sheet = try JSONDecoder().decode(TerminalSettings.self, from: Data(#"{"crabSheetPath":"~/crabs.png"}"#.utf8))
+        #expect(sheet.crabSheetPath == "~/crabs.png")
     }
 
     @Test func testParsesCommaSeparatedAgentTypes() {

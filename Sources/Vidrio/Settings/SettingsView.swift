@@ -100,10 +100,18 @@ struct SettingsView: View {
                         viewModel.settings.subagentPaneExclusions = TerminalSettings.agentTypes(from: $0)
                     }
                 ))
+                TextField("Crab sprites (PNG)", text: s.crabSheetPath, prompt: Text("Built in"))
+                HStack {
+                    Button("Choose…") { chooseCrabSheet() }
+                    Button("Export Default…") { exportCrabSheet() }
+                    if !viewModel.settings.crabSheetPath.isEmpty {
+                        Button("Use Built-in") { viewModel.settings.crabSheetPath = "" }
+                    }
+                }
             } header: {
                 Text("Agents")
             } footer: {
-                Text("Adds hooks to ~/.claude/settings.json (a backup is kept next to it). Turning this off removes them. Each subagent gets its own pane, except the agent types listed above (comma-separated).")
+                Text("Adds hooks to ~/.claude/settings.json (a backup is kept next to it). Turning this off removes them. Each subagent gets its own pane, except the agent types listed above (comma-separated). Crab sprites: one row per crab (12 rows, crab 1 on top), one 16×10 px cell per frame; a transparent cell ends a crab's frames. Changes show on the next subagent pane.")
             }
 
             Section {
@@ -171,6 +179,28 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 800)
+    }
+
+    private func chooseCrabSheet() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        viewModel.settings.crabSheetPath = url.path
+    }
+
+    /// Saves the built-in crabs as a sheet to edit, and starts using that file.
+    private func exportCrabSheet() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "crabs.png"
+        panel.directoryURL = SettingsStore.defaultFileURL.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try CrabSprites.writeDefaultSheet(to: url)
+            viewModel.settings.crabSheetPath = url.path
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 }
 

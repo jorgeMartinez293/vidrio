@@ -149,7 +149,7 @@ final class SubagentHeaderView: NSView {
             let height = 10 * size
             let rect = NSRect(x: cw, y: max(0, (2 * pad + right - height) / 2), width: 16 * size, height: height)
             context.imageInterpolation = .none
-            NSImage(cgImage: crab.image(frame: currentFrame), size: rect.size).draw(in: rect)
+            NSImage(cgImage: crab.frames[currentFrame], size: rect.size).draw(in: rect)
         }
 
         let x = layout.textX(charWidth: cw)

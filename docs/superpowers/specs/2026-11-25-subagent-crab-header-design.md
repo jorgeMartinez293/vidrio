@@ -141,6 +141,10 @@ and how far along it is, while the log keeps scrolling below.
 
 ### Sprites and animation
 
+- User sprite sheet (user decision, added after the first build): Settings > Agents takes a
+  PNG path. One row per crab (12 rows, crab 1 on top), one 16x10 cell per frame left to
+  right; a transparent cell ends the frames, a transparent row keeps the built-in crab. The
+  sheet is read when each subagent pane opens; "Export Default…" writes the built-in sheet.
 - Sprite data in Swift: per crab, a palette (`Character` to sRGB) and a list of frames
   (rows of characters, `.` transparent), copied from the appendix. Each frame is rendered
   to a `CGImage` once and cached.
