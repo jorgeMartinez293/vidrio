@@ -193,11 +193,6 @@ struct LinkDetectorTests {
         #expect(!LinkPolicy.allowsFile(atPath: command.path))
         #expect(!LinkPolicy.allowsFile(atPath: binary.path))
     }
-
-    @Test func testEditorCommandQuotesPath() {
-        let command = LinkPolicy.editorCommand(template: "code -g {file}:{line}:{column}", path: "/tmp/a'; rm -rf x", line: 3, column: nil)
-        #expect(command == "code -g '/tmp/a'\\''; rm -rf x':3:1")
-    }
 }
 
 struct PaneInfoTests {
@@ -248,32 +243,11 @@ struct KeyBindingTests {
         #expect(combo?.symbol == "⇧⌘P")
         #expect(KeyCombo("cmd+") == nil)
         #expect(KeyCombo("hyper+p") == nil)
-        #expect(KeyBinding("ctrl+b c")?.isChord == true)
-        #expect(KeyBinding("a b c") == nil)
     }
 
     @Test func testDefaultsAreValidAndUnique() {
-        let bindings = ShortcutAction.allCases.compactMap { $0.binding(overrides: [:])?.text }
+        let bindings = ShortcutAction.allCases.compactMap { $0.combo?.text }
         #expect(Set(bindings).count == bindings.count)
-        for action in ShortcutAction.allCases where !action.defaultBinding.isEmpty {
-            #expect(KeyBinding(action.defaultBinding) != nil)
-        }
-    }
-
-    @Test func testOverrides() {
-        #expect(ShortcutAction.find.binding(overrides: ["find": "cmd+e"])?.text == "cmd+e")
-        #expect(ShortcutAction.find.binding(overrides: ["find": ""]) == nil)
-        #expect(ShortcutAction.find.binding(overrides: ["find": "nonsense+key"])?.text == "cmd+f")
-    }
-
-    @Test func testChordMatcher() {
-        var matcher = ChordMatcher(bindings: [("split", KeyBinding("ctrl+b c")!), ("plain", KeyBinding("cmd+k")!)])
-        #expect(matcher.handle(KeyCombo("cmd+k")!) == .ignored)
-        #expect(matcher.handle(KeyCombo("ctrl+b")!) == .pending)
-        #expect(matcher.handle(KeyCombo("c")!) == .fired("split"))
-        #expect(matcher.handle(KeyCombo("ctrl+b")!) == .pending)
-        #expect(matcher.handle(KeyCombo("x")!) == .cancelled)
-        #expect(matcher.handle(KeyCombo("x")!) == .ignored)
     }
 }
 
@@ -357,10 +331,6 @@ struct WorkspaceAndSettingsTests {
         let old = try JSONDecoder().decode(TerminalSettings.self, from: Data(#"{"cols": 80, "themeName": "Nord"}"#.utf8))
         #expect(!old.matchGreeterColors)
         #expect(old.ringColor == nil)
-        #expect(old.clipboardAccess == .ask)
-        #expect(!old.quickTerminalEnabled)
-        let future = try JSONDecoder().decode(TerminalSettings.self, from: Data(#"{"clipboardAccess": "someday"}"#.utf8))
-        #expect(future.clipboardAccess == .ask)
     }
 
     @Test func testRingColorRoundTrips() throws {

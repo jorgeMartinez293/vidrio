@@ -3,12 +3,11 @@ import SwiftTerm
 
 /// Sits between SwiftTerm's view and its default delegate to screen what programs ask for.
 /// SwiftTerm's handlers for links and the clipboard are not overridable from outside its
-/// module, so this forwards everything else untouched and filters those two.
+/// module, so this forwards everything else untouched and drops clipboard writes and filters links.
 @MainActor
 final class TerminalEventProxy: @preconcurrency TerminalViewDelegate {
     private unowned let view: LocalProcessTerminalView
     var onOpenLink: ((String) -> Void)?
-    var onClipboardWrite: ((Data) -> Void)?
     var onBell: (() -> Void)?
     /// What's on screen changed: new output, or the view scrolled.
     var onContentChanged: (() -> Void)?
@@ -22,7 +21,7 @@ final class TerminalEventProxy: @preconcurrency TerminalViewDelegate {
     }
 
     func clipboardCopy(source: TerminalView, content: Data) {
-        onClipboardWrite?(content)
+        // OSC 52 writes are ignored; copying is ⌘C.
     }
 
     func bell(source: TerminalView) {

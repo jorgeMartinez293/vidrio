@@ -14,7 +14,7 @@
 
 - No emoji in header or log. `●` and `⎿` stay.
 - No AI call or token use for any header field.
-- Crab names by number: 1 Alfred, 2 Fujur, 3 Jarvis, 4 TARS, 5 Watson, 6 Sancho, 7 Igor, 8 Samwise, 9 Passepartout, 10 Smithers, 11 Dobby, 12 Baymax.
+- Crab names by number: 1 Alfred, 2 Igor, 3 Jarvis, 4 Layton, 5 Watson, 6 Little John, 7 Passepartout, 8 Patrick, 9 Passepartout, 10 Smithers, 11 Dobby, 12 Baymax.
 - Sprites: 16x10 px, `.` transparent, data copied verbatim from the spec appendix.
 - OSC code 7772, payload base64 of UTF-8 JSON. Only panes with a crab number react to it.
 - All code, comments and commits in English. Tests with Swift Testing, file style of `Tests/VidrioTests/SubagentTests.swift`.

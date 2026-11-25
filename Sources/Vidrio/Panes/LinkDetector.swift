@@ -123,15 +123,6 @@ enum LinkPolicy {
         return fileManager.fileExists(atPath: standardized) ? standardized : nil
     }
 
-    /// Fills an editor command template. The path is shell-quoted because it comes from
-    /// terminal output and the command runs through a shell.
-    static func editorCommand(template: String, path: String, line: Int?, column: Int?) -> String {
-        let quoted = "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        return template
-            .replacingOccurrences(of: "{file}", with: quoted)
-            .replacingOccurrences(of: "{line}", with: String(line ?? 1))
-            .replacingOccurrences(of: "{column}", with: String(column ?? 1))
-    }
 }
 
 @MainActor
@@ -141,23 +132,10 @@ enum LinkOpener {
         case .url(let text):
             guard LinkPolicy.allowsURL(text), let url = URL(string: text) else { return }
             NSWorkspace.shared.open(url)
-        case .file(let path, let line, let column):
+        case .file(let path, _, _):
             guard let resolved = LinkPolicy.resolve(path, relativeTo: workingDirectory),
                   LinkPolicy.allowsFile(atPath: resolved) else { return }
-            let template = SettingsStore.shared.current.editorCommand
-                .trimmingCharacters(in: .whitespaces)
-            guard !template.isEmpty else {
-                NSWorkspace.shared.open(URL(fileURLWithPath: resolved))
-                return
-            }
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            process.arguments = [
-                "-lc", LinkPolicy.editorCommand(template: template, path: resolved, line: line, column: column),
-            ]
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-            try? process.run()
+            NSWorkspace.shared.open(URL(fileURLWithPath: resolved))
         }
     }
 }

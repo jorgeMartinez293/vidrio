@@ -111,7 +111,6 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     private var lastColumnCount = 0
     private var fontOffset: Double = 0
     private var kittyNotifications = KittyNotificationAssembler()
-    private var isAskingAboutClipboard = false
     /// The ANSI palette currently installed, if the greeter's replaced the default one.
     private var installedPalette: [String]?
     private var shellExecutable: String = "/bin/zsh"
@@ -352,7 +351,6 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
             guard LinkPolicy.allowsURL(link), let url = URL(string: link) else { return }
             NSWorkspace.shared.open(url)
         }
-        proxy.onClipboardWrite = { [weak self] content in self?.handleClipboardWrite(content) }
         proxy.onBell = { [weak self] in
             guard let self else { return }
             AttentionCenter.shared.ring(self)
@@ -398,44 +396,6 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     private func receive(_ message: TerminalMessage?) {
         guard let message else { return }
         AttentionCenter.shared.notify(self, message: message)
-    }
-
-    private func handleClipboardWrite(_ content: Data) {
-        guard let text = String(data: content, encoding: .utf8) else { return }
-        switch SettingsStore.shared.current.clipboardAccess {
-        case .allow: Self.copyToClipboard(text)
-        case .deny: break
-        case .ask: askBeforeCopying(text)
-        }
-    }
-
-    private static func copyToClipboard(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
-
-    private func askBeforeCopying(_ text: String) {
-        guard !isAskingAboutClipboard, let window = view.window, window.attachedSheet == nil else { return }
-        isAskingAboutClipboard = true
-        let alert = NSAlert()
-        alert.messageText = "Allow this program to change the clipboard?"
-        let preview = text.prefix(200)
-        alert.informativeText = preview + (text.count > preview.count ? "…" : "")
-        alert.addButton(withTitle: "Don't Allow")
-        alert.addButton(withTitle: "Allow")
-        alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Always allow"
-        alert.beginSheetModal(for: window) { [weak self, weak alert] response in
-            MainActor.assumeIsolated {
-                self?.isAskingAboutClipboard = false
-                guard response == .alertSecondButtonReturn else { return }
-                Self.copyToClipboard(text)
-                if alert?.suppressionButton?.state == .on {
-                    SettingsStore.shared.current.clipboardAccess = .allow
-                    SettingsStore.shared.save()
-                }
-            }
-        }
     }
 
     // MARK: - Links
@@ -730,7 +690,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     private func styleSubagentHeader() {
         guard let subagentHeader else { return }
         let text = settings.textColor.nsColor
-        subagentHeader.apply(font: terminalView.font, text: text, secondary: settings.secondaryTextColor?.nsColor ?? text)
+        subagentHeader.apply(font: terminalView.font, text: text, secondary: text)
     }
 
     // MARK: - Colors
@@ -860,7 +820,6 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         // Cursor color
         terminalView.caretColor = settings.cursorColor.nsColor
         terminalView.dimFactor = CGFloat(settings.dimFactor)
-        terminalView.trueColorOverrides = Self.grayOverrides(for: settings.secondaryTextColor)
 
         view.addSubview(terminalView)
 
@@ -964,13 +923,6 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     /// color/opacity, font, colors) — used when vaho pushes a theme change while this
     /// window is already up. Geometry (cols/rows) is intentionally left out: like the
     /// rest of vidrio's settings, that only takes effect for the next window opened.
-    /// Claude Code hardcodes its secondary text as truecolor grays 0x999999 (version, model,
-    /// effort, path, hints) and 0x888888 (borders), which can vanish into light backgrounds.
-    private static func grayOverrides(for color: RGBAColor?) -> [UInt32: NSColor] {
-        guard let color else { return [:] }
-        return [0x999999: color.nsColor, 0x888888: color.nsColor]
-    }
-
     func applySettings(_ newSettings: TerminalSettings) {
         let scrollbackChanged = newSettings.scrollbackLines != settings.scrollbackLines
         settings = newSettings
@@ -982,7 +934,6 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         applyColors()
         applyFont()
         terminalView.dimFactor = CGFloat(settings.dimFactor)
-        terminalView.trueColorOverrides = Self.grayOverrides(for: settings.secondaryTextColor)
     }
 
     /// Renders and feeds the sprite+sysinfo greeting straight into this window's buffer via

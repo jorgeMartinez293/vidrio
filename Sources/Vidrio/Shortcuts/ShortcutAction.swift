@@ -1,7 +1,6 @@
 import Cocoa
 
-/// Every command with a configurable shortcut. Raw values are the keys of the `shortcuts`
-/// setting, so they must stay stable.
+/// Every command with a keyboard shortcut.
 enum ShortcutAction: String, CaseIterable, Identifiable {
     case newWindow, newPane, closePane
     case commandPalette, settings
@@ -55,7 +54,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         rawValue.hasPrefix("focusPane") ? Int(rawValue.dropFirst("focusPane".count)) : nil
     }
 
-    var defaultBinding: String {
+    private var binding: String {
         switch self {
         case .newWindow: return "cmd+n"
         case .newPane: return "cmd+shift+n"
@@ -123,14 +122,6 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The binding in effect: the user's override, or the default. An empty override
-    /// unbinds the action; an invalid one is ignored.
-    func binding(overrides: [String: String]) -> KeyBinding? {
-        if let override = overrides[rawValue] {
-            let trimmed = override.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { return nil }
-            if let parsed = KeyBinding(trimmed) { return parsed }
-        }
-        return KeyBinding(defaultBinding)
-    }
+    /// Nil for actions without a shortcut.
+    var combo: KeyCombo? { KeyCombo(binding) }
 }

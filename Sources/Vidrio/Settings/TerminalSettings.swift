@@ -1,18 +1,5 @@
 import Foundation
 
-/// What happens when a program asks to write to the system clipboard (OSC 52).
-enum ClipboardAccess: String, Codable, CaseIterable {
-    case ask, allow, deny
-
-    var displayName: String {
-        switch self {
-        case .ask: return "Ask"
-        case .allow: return "Allow"
-        case .deny: return "Block"
-        }
-    }
-}
-
 /// All user-configurable terminal appearance/launch settings. Value type;
 /// clamped to valid ranges on decode and via `clamped()`.
 struct TerminalSettings: Codable, Equatable {
@@ -28,9 +15,6 @@ struct TerminalSettings: Codable, Equatable {
     var cursorColor: RGBAColor
     /// Brightness multiplier for dim/faint text (SGR 2), e.g. the version/model line of CLI tools.
     var dimFactor: Double
-    /// Replaces the fixed grays (153 and 136) that Claude Code uses for its version/model/effort
-    /// line, path and borders. `nil` keeps them as sent.
-    var secondaryTextColor: RGBAColor?
     /// Held while dragging a pane, rearranges the grid (new rows and
     /// columns); held while dragging a window by its top strip, merges it
     /// into another window.
@@ -45,19 +29,10 @@ struct TerminalSettings: Codable, Equatable {
     /// Color of the ring on panes with unread activity. Nil follows the greeter when
     /// `matchGreeterColors` is on, and is blue otherwise.
     var ringColor: RGBAColor?
-    var clipboardAccess: ClipboardAccess
-    /// Command that opens clicked files, with `{file}`, `{line}` and `{column}` placeholders.
-    /// Empty uses the file's default app.
-    var editorCommand: String
-    /// Shortcut overrides by `ShortcutAction` raw value. An empty string unbinds the action.
-    var shortcuts: [String: String]
-    var quickTerminalEnabled: Bool
-    var quickTerminalShortcut: String
     /// Claude Code subagent types that don't get a pane of their own.
     var subagentPaneExclusions: [String]
 
     static let defaultScrollbackLines = 10_000
-    static let defaultQuickTerminalShortcut = "ctrl+option+space"
     static let defaultSubagentPaneExclusions = ["web-fetch"]
 
     /// Agent types typed as a comma-separated list.
@@ -88,7 +63,6 @@ struct TerminalSettings: Codable, Equatable {
         textColor: .white,
         cursorColor: .white,
         dimFactor: 0.5,
-        secondaryTextColor: nil,
         rearrangeModifier: .command,
         swapModifier: .option
     )
@@ -99,17 +73,11 @@ struct TerminalSettings: Codable, Equatable {
         fontName: String, fontSize: Double,
         textColor: RGBAColor, cursorColor: RGBAColor,
         dimFactor: Double = 0.5,
-        secondaryTextColor: RGBAColor? = nil,
         rearrangeModifier: DragModifier = .command,
         swapModifier: DragModifier = .option,
         scrollbackLines: Int = TerminalSettings.defaultScrollbackLines,
         matchGreeterColors: Bool = false,
         ringColor: RGBAColor? = nil,
-        clipboardAccess: ClipboardAccess = .ask,
-        editorCommand: String = "",
-        shortcuts: [String: String] = [:],
-        quickTerminalEnabled: Bool = false,
-        quickTerminalShortcut: String = TerminalSettings.defaultQuickTerminalShortcut,
         subagentPaneExclusions: [String] = TerminalSettings.defaultSubagentPaneExclusions
     ) {
         self.cols = cols
@@ -123,17 +91,11 @@ struct TerminalSettings: Codable, Equatable {
         self.textColor = textColor
         self.cursorColor = cursorColor
         self.dimFactor = dimFactor
-        self.secondaryTextColor = secondaryTextColor
         self.rearrangeModifier = rearrangeModifier
         self.swapModifier = swapModifier
         self.scrollbackLines = scrollbackLines
         self.matchGreeterColors = matchGreeterColors
         self.ringColor = ringColor
-        self.clipboardAccess = clipboardAccess
-        self.editorCommand = editorCommand
-        self.shortcuts = shortcuts
-        self.quickTerminalEnabled = quickTerminalEnabled
-        self.quickTerminalShortcut = quickTerminalShortcut
         self.subagentPaneExclusions = subagentPaneExclusions
     }
 
@@ -154,18 +116,11 @@ struct TerminalSettings: Codable, Equatable {
         self.textColor = try c.decodeIfPresent(RGBAColor.self, forKey: .textColor) ?? d.textColor
         self.cursorColor = try c.decodeIfPresent(RGBAColor.self, forKey: .cursorColor) ?? d.cursorColor
         self.dimFactor = try c.decodeIfPresent(Double.self, forKey: .dimFactor) ?? d.dimFactor
-        self.secondaryTextColor = try c.decodeIfPresent(RGBAColor.self, forKey: .secondaryTextColor)
         self.rearrangeModifier = try c.decodeIfPresent(DragModifier.self, forKey: .rearrangeModifier) ?? d.rearrangeModifier
         self.swapModifier = try c.decodeIfPresent(DragModifier.self, forKey: .swapModifier) ?? d.swapModifier
         self.scrollbackLines = try c.decodeIfPresent(Int.self, forKey: .scrollbackLines) ?? d.scrollbackLines
         self.matchGreeterColors = try c.decodeIfPresent(Bool.self, forKey: .matchGreeterColors) ?? d.matchGreeterColors
         self.ringColor = try c.decodeIfPresent(RGBAColor.self, forKey: .ringColor)
-        // An unknown value (saved by a newer vidrio) falls back instead of failing the decode.
-        self.clipboardAccess = (try? c.decodeIfPresent(ClipboardAccess.self, forKey: .clipboardAccess)) ?? d.clipboardAccess
-        self.editorCommand = try c.decodeIfPresent(String.self, forKey: .editorCommand) ?? d.editorCommand
-        self.shortcuts = try c.decodeIfPresent([String: String].self, forKey: .shortcuts) ?? d.shortcuts
-        self.quickTerminalEnabled = try c.decodeIfPresent(Bool.self, forKey: .quickTerminalEnabled) ?? d.quickTerminalEnabled
-        self.quickTerminalShortcut = try c.decodeIfPresent(String.self, forKey: .quickTerminalShortcut) ?? d.quickTerminalShortcut
         self.subagentPaneExclusions = try c.decodeIfPresent([String].self, forKey: .subagentPaneExclusions) ?? d.subagentPaneExclusions
         self = self.clamped()
     }

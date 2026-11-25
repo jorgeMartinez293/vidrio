@@ -72,10 +72,6 @@ struct SettingsView: View {
                 }
                 ColorPicker("Text color", selection: viewModel.colorBinding(\.textColor))
                 ColorPicker("Cursor color", selection: viewModel.colorBinding(\.cursorColor))
-                Toggle("Replace Claude Code's gray", isOn: viewModel.secondaryTextEnabled)
-                if viewModel.settings.secondaryTextColor != nil {
-                    ColorPicker("Secondary text color", selection: viewModel.secondaryTextBinding)
-                }
                 VStack(alignment: .leading) {
                     Text("Dim text brightness: \(Int(viewModel.settings.dimFactor * 100))%")
                     Slider(value: s.dimFactor, in: TerminalSettings.dimFactorRange)
@@ -107,46 +103,6 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("Programs writing to the clipboard", selection: s.clipboardAccess) {
-                    ForEach(ClipboardAccess.allCases, id: \.self) { access in
-                        Text(access.displayName).tag(access)
-                    }
-                }
-                TextField("Editor command", text: s.editorCommand, prompt: Text("code -g {file}:{line}:{column}"))
-            } header: {
-                Text("Clipboard and Links")
-            } footer: {
-                Text("⌘-click a file path to open it with this command. Leave it empty to use the default app.")
-            }
-
-            Section {
-                Toggle("Enable quick terminal", isOn: s.quickTerminalEnabled)
-                TextField("Shortcut", text: s.quickTerminalShortcut)
-                    .disabled(!viewModel.settings.quickTerminalEnabled)
-                if viewModel.settings.quickTerminalEnabled,
-                   KeyCombo(viewModel.settings.quickTerminalShortcut)?.carbonKeyCode == nil {
-                    Text("Not a valid shortcut").font(.caption).foregroundColor(.red)
-                }
-            } header: {
-                Text("Quick Terminal")
-            } footer: {
-                Text("Drops a terminal from the top of the screen, from any app.")
-            }
-
-            Section {
-                DisclosureGroup("Keyboard shortcuts") {
-                    ForEach(ShortcutAction.allCases) { action in
-                        ShortcutRow(action: action, text: viewModel.shortcutBinding(for: action))
-                    }
-                }
-                Button("Reset Shortcuts") { viewModel.settings.shortcuts = [:] }
-            } header: {
-                Text("Shortcuts")
-            } footer: {
-                Text("Write them like cmd+shift+p, or as a two-step chord like ctrl+b c. Leave one empty to disable it.")
-            }
-
-            Section {
                 Picker("Rearrange panes", selection: viewModel.rearrangeModifier) {
                     ForEach(DragModifier.allCases, id: \.self) { modifier in
                         Text(modifier.displayName).tag(modifier)
@@ -171,24 +127,5 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 800)
-    }
-}
-
-private struct ShortcutRow: View {
-    let action: ShortcutAction
-    @Binding var text: String
-
-    private var isValid: Bool {
-        text.trimmingCharacters(in: .whitespaces).isEmpty || KeyBinding(text) != nil
-    }
-
-    var body: some View {
-        LabeledContent(action.title.replacingOccurrences(of: "…", with: "")) {
-            TextField("", text: $text, prompt: Text("Disabled"))
-                .labelsHidden()
-                .multilineTextAlignment(.trailing)
-                .foregroundColor(isValid ? .primary : .red)
-                .frame(width: 170)
-        }
     }
 }

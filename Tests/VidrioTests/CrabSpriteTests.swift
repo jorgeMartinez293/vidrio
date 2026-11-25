@@ -5,7 +5,7 @@ import CoreGraphics
 struct CrabSpriteTests {
     @Test func testEightNamedCrabs() {
         #expect(CrabSprites.all.map(\.name) == [
-            "Alfred", "Fujur", "Jarvis", "TARS", "Watson", "Sancho", "Igor", "Samwise",
+            "Alfred", "Igor", "Jarvis", "Layton", "Watson", "Little John", "Passepartout", "Patrick",
         ])
         #expect(CrabSprites.all.map(\.number) == Array(1...8))
     }

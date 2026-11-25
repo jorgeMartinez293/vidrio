@@ -20,7 +20,7 @@ struct CrabSprite {
 enum CrabSprites {
     static let count = 8
 
-    static let names = ["Alfred", "Fujur", "Jarvis", "TARS", "Watson", "Sancho", "Igor", "Samwise"]
+    static let names = ["Alfred", "Igor", "Jarvis", "Layton", "Watson", "Little John", "Passepartout", "Patrick"]
 
     /// Each crab's idle loop as 1-based frame numbers, one step every animation tick.
     /// Each loop ends on a rest-frame pause (frame 1), so the other frames come around less often.

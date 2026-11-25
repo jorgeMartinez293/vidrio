@@ -54,8 +54,6 @@ Every window is a grid of live terminal sessions.
 | `⌘-drag` a pane outside any window | Open it in a new window |
 | `⌘,` | Settings |
 
-Every action's shortcut can be changed in Settings, including two-step chords like `ctrl+b c`.
-
 ## Working with agents
 
 - **Notifications.** Programs can notify through OSC 9, 99 or 777. Panes you aren't looking at get a ring, a Dock badge and a desktop notification. The ring's color can be changed in Settings.
@@ -68,7 +66,6 @@ Every action's shortcut can be changed in Settings, including two-step chords li
 ## Workspaces
 
 - **Workspaces.** Named groups of windows, typically one per project. The switcher shows each one's directory, git branch and listening ports.
-- **Quick terminal.** An optional global shortcut drops a terminal from the top of the screen, over any app.
 
 ## Look and feel
 

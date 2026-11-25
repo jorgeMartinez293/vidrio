@@ -25,15 +25,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var workspaces = WorkspaceList()
     private lazy var palette = CommandPaletteController()
-    private lazy var quickTerminal = QuickTerminalController { [unowned self] frame in
-        self.makeGridWindow(frame: frame, workspaceID: nil, allowsDrags: false)
-    }
-    private lazy var quickTerminalHotKey = GlobalHotKey { [weak self] in
-        self?.quickTerminal.toggle()
-    }
-    private var registeredQuickShortcut: String?
-    private var chordMatcher = ChordMatcher<ShortcutAction>(bindings: [])
-    private var keyMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         print("Application did finish launching")
@@ -47,7 +38,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             createNewWindow()
         }
         startConfigWatcher()
-        applyRuntimeShortcuts()
 
         // async activation
         DispatchQueue.main.async {
@@ -85,7 +75,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         SettingsStore.shared.reload()
         NotificationCenter.default.post(name: SettingsViewModel.storeDidChange, object: nil)
         setupMenu()
-        applyRuntimeShortcuts()
         let settings = SettingsStore.shared.current
         for window in windows {
             (window.contentViewController as? TerminalHosting)?.applySettings(settings)
@@ -105,17 +94,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // MARK: - Menu
 
-    /// Built from `ShortcutAction`, so a changed shortcut only needs a rebuild.
+    /// Built from `ShortcutAction`.
     func setupMenu() {
-        let overrides = SettingsStore.shared.current.shortcuts
         let menu = NSMenu()
 
         func item(_ action: ShortcutAction) -> NSMenuItem {
             let item = NSMenuItem(title: action.title, action: action.selector, keyEquivalent: "")
-            // A two-step chord can't be a menu key equivalent; the key monitor handles it.
-            if let binding = action.binding(overrides: overrides), !binding.isChord {
-                item.keyEquivalent = binding.steps[0].keyEquivalent
-                item.keyEquivalentModifierMask = binding.steps[0].modifierMask
+            if let combo = action.combo {
+                item.keyEquivalent = combo.keyEquivalent
+                item.keyEquivalentModifierMask = combo.modifierMask
             }
             if let number = action.paneNumber { item.tag = number }
             return item
@@ -171,15 +158,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .increaseFont, .decreaseFont, .resetFont, nil, .toggleFullScreen,
         ])
         // ⌘+ needs Shift on layouts where + shares a key with =, so ⌘= works too.
-        if ShortcutAction.increaseFont.binding(overrides: overrides)?.text == "cmd+plus" {
-            let alternate = NSMenuItem(
-                title: ShortcutAction.increaseFont.title,
-                action: ShortcutAction.increaseFont.selector, keyEquivalent: "="
-            )
-            alternate.isHidden = true
-            alternate.allowsKeyEquivalentWhenHidden = true
-            viewMenu.addItem(alternate)
-        }
+        let alternate = NSMenuItem(
+            title: ShortcutAction.increaseFont.title,
+            action: ShortcutAction.increaseFont.selector, keyEquivalent: "="
+        )
+        alternate.isHidden = true
+        alternate.allowsKeyEquivalentWhenHidden = true
+        viewMenu.addItem(alternate)
 
         // Each action is only implemented by GridViewController, so AppKit's
         // automatic responder-chain validation disables them in a plain
@@ -205,56 +190,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.mainMenu = menu
     }
 
-    /// Chords and the global hotkey, which menus can't express.
-    private func applyRuntimeShortcuts() {
-        let settings = SettingsStore.shared.current
-        chordMatcher = ChordMatcher(bindings: ShortcutAction.allCases.compactMap { action in
-            action.binding(overrides: settings.shortcuts).map { (action, $0) }
-        })
-        if chordMatcher.isEmpty {
-            if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
-            keyMonitor = nil
-        } else if keyMonitor == nil {
-            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                // Local monitors always run on the main thread.
-                nonisolated(unsafe) let mainThreadEvent = event
-                let consumed = MainActor.assumeIsolated { self?.handleChordKey(mainThreadEvent) == true }
-                return consumed ? nil : event
-            }
-        }
-
-        let wanted = settings.quickTerminalEnabled ? settings.quickTerminalShortcut : nil
-        guard wanted != registeredQuickShortcut else { return }
-        registeredQuickShortcut = wanted
-        if let wanted, let combo = KeyCombo(wanted) {
-            quickTerminalHotKey.register(combo)
-        } else {
-            quickTerminalHotKey.unregister()
-        }
-    }
-
-    /// Returns true if the key belonged to a chord and must not reach the terminal.
-    private func handleChordKey(_ event: NSEvent) -> Bool {
-        guard NSApp.keyWindow is TransparentWindow, let combo = KeyCombo(event: event) else { return false }
-        switch chordMatcher.handle(combo) {
-        case .ignored:
-            return false
-        case .pending, .cancelled:
-            return true
-        case .fired(let action):
-            NSApp.sendAction(action.selector, to: nil, from: paneNumberSender(for: action))
-            return true
-        }
-    }
-
-    /// `focusPaneByNumber` reads the number from its sender's tag.
-    private func paneNumberSender(for action: ShortcutAction) -> NSMenuItem? {
-        guard let number = action.paneNumber else { return nil }
-        let sender = NSMenuItem()
-        sender.tag = number
-        return sender
-    }
-
     // MARK: - Commands
 
     @objc func newWindow(_ sender: Any?) {
@@ -278,13 +213,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func showCommandPalette(_ sender: Any?) {
-        let overrides = SettingsStore.shared.current.shortcuts
         let commands = ShortcutAction.allCases
             .filter { $0 != .commandPalette && $0.paneNumber == nil }
             .map { action in
                 PaletteItem(
                     title: action.title.replacingOccurrences(of: "…", with: ""),
-                    shortcut: action.binding(overrides: overrides)?.symbol ?? ""
+                    shortcut: action.combo?.symbol ?? ""
                 ) {
                     NSApp.sendAction(action.selector, to: nil, from: nil)
                 }
@@ -312,7 +246,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var terminalWindows: [TransparentWindow] {
         windows.compactMap { $0 as? TransparentWindow }
-            .filter { $0.delegate != nil && $0 !== quickTerminal.window }
+            .filter { $0.delegate != nil }
     }
 
     private func windows(in workspace: UUID) -> [TransparentWindow] {
@@ -441,7 +375,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: - Windows
 
     /// A grid window at `frame`, not yet shown.
-    private func makeGridWindow(frame: NSRect, workspaceID: UUID?, allowsDrags: Bool) -> TransparentWindow {
+    private func makeGridWindow(frame: NSRect, workspaceID: UUID?) -> TransparentWindow {
         let window = TransparentWindow(contentRect: frame)
         window.delegate = self // Track closing
         window.workspaceID = workspaceID
@@ -454,7 +388,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Setting the content view controller sizes the window to its
         // placeholder view; put it back.
         window.setFrame(frame, display: false)
-        if allowsDrags { enableGridDrags(on: window) }
+        enableGridDrags(on: window)
         windows.insert(window) // Add to our set to keep alive
         return window
     }
@@ -479,7 +413,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             newWindow.makeKeyAndOrderFront(nil)
             return
         }
-        makeGridWindow(frame: rect, workspaceID: workspaces.activeID, allowsDrags: true)
+        makeGridWindow(frame: rect, workspaceID: workspaces.activeID)
             .makeKeyAndOrderFront(nil)
     }
 
@@ -532,7 +466,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
         }
 
-        let newWindow = makeGridWindow(frame: frame, workspaceID: workspaces.activeID, allowsDrags: true)
+        let newWindow = makeGridWindow(frame: frame, workspaceID: workspaces.activeID)
         (newWindow.contentViewController as? GridViewController)?.initialPane = pane
         newWindow.makeKeyAndOrderFront(nil)
         return frame
@@ -635,9 +569,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.windows.remove(window)
         }
 
-        if window === quickTerminal.window {
-            quickTerminal.windowWasDismissed(window)
-        } else if let workspace = (window as? TransparentWindow)?.workspaceID {
+        if let workspace = (window as? TransparentWindow)?.workspaceID {
             removeWorkspaceIfEmpty(workspace)
         }
     }

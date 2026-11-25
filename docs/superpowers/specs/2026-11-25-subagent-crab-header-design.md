@@ -23,7 +23,7 @@ and how far along it is, while the log keeps scrolling below.
     like Claude Code's own prompt.
   - The box closes. The terminal (log) starts right below it.
 - 12 crab characters, numbered so names can be reassigned by number later:
-  1 Alfred, 2 Fujur, 3 Jarvis, 4 TARS, 5 Watson, 6 Sancho, 7 Igor, 8 Samwise,
+  1 Alfred, 2 Igor, 3 Jarvis, 4 Layton, 5 Watson, 6 Little John, 7 Passepartout, 8 Patrick,
   9 Passepartout, 10 Smithers, 11 Dobby, 12 Baymax. Sprite data is in the appendix.
 - Each crab has a small idle animation (breathing, claws up and down, blinking). It does
   not change with the tool being used (user decision: no per-tool animations).
@@ -203,7 +203,7 @@ frame A            frame B
 .d.d.d....d.d.d.   .d.d.d....d.d.d.
 ```
 
-### 2. Fujur
+### 2. Igor
 
 Palette: `c` #F0E8D7, `e` #D2C3AA, `p` #EB96A5, `o` #E1CDB9, `d` #C3B49B, `w` #F0F0F0, `k` #18181C
 
@@ -239,7 +239,7 @@ frame A            frame B
 ...dd..dd..dd...   ...dd..dd..dd...
 ```
 
-### 4. TARS
+### 4. Layton
 
 Palette: `o` #A5AAB2, `l` #787D87, `g` #78DCFF, `d` #50555F
 
@@ -275,7 +275,7 @@ frame A            frame B
 .d.d.d....d.d.d.   .d.d.d....d.d.d.
 ```
 
-### 6. Sancho
+### 6. Little John
 
 Palette: `o` #E8B84A, `d` #AA7D28, `k` #18181C, `w` #F0F0F0
 
@@ -293,7 +293,7 @@ oooooooooooooooo   o.oooooooooooo.o
 ...d.d.dd.d.d...   ...d.d.dd.d.d...
 ```
 
-### 7. Igor
+### 7. Passepartout
 
 Palette: `o` #8C9B69, `d` #5A6441, `k` #18181C, `w` #F0F0F0
 
@@ -311,7 +311,7 @@ frame A            frame B
 .d.d.d....d.d.d.   .d.d.d....d.d.d.
 ```
 
-### 8. Samwise
+### 8. Patrick
 
 Palette: `o` #DC6E50, `s` #CDAA7D, `d` #8C6946, `k` #18181C, `w` #F0F0F0
 
