@@ -171,6 +171,11 @@ class TransparentWindow: NSWindow {
                 .terminal(atWindowPoint: event.locationInWindow)?
                 .openLink(atWindowPoint: event.locationInWindow)
         }
+        if event.type == .leftMouseDown {
+            let mouse = NSEvent.mouseLocation
+            titlebarGrab = isMergeDragHandle(event)
+                ? NSPoint(x: mouse.x - frame.minX, y: mouse.y - frame.minY) : nil
+        }
         if event.type == .leftMouseDown, isMergeDragHandle(event) {
             if settings.rearrangeModifier.isHeld(in: event.modifierFlags),
                let session = makeMergeSession?(self) {
@@ -189,6 +194,27 @@ class TransparentWindow: NSWindow {
             return
         }
         super.sendEvent(event)
+    }
+
+    // MARK: - Native move across screens
+
+    /// Pointer minus window origin at the last press in the top strip, so a
+    /// native titlebar drag can be kept under the pointer.
+    private var titlebarGrab: NSPoint?
+
+    /// With `titlebarAppearsTransparent`, AppKit re-places a window that a
+    /// native drag carries onto another screen at a bogus spot (hundreds of
+    /// points off, with displays stacked vertically), and the drag goes on
+    /// from there, away from the pointer. Frames AppKit sets mid-drag
+    /// (same size, button still down) go back under the pointer instead.
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        var frameRect = frameRect
+        if let grab = titlebarGrab, !isRunningMergeDrag,
+           NSEvent.pressedMouseButtons & 1 != 0, frameRect.size == frame.size {
+            let mouse = NSEvent.mouseLocation
+            frameRect.origin = NSPoint(x: mouse.x - grab.x, y: mouse.y - grab.y)
+        }
+        super.setFrame(frameRect, display: flag)
     }
 
     // MARK: - Dragging panes
@@ -419,6 +445,7 @@ class TransparentWindow: NSWindow {
         let ratio = (startMouse.x - zoomedFrame.minX) / max(zoomedFrame.width, 1)
         let topGap = zoomedFrame.maxY - startMouse.y
         var animationStart: Date?
+        titlebarGrab = nil // This drag places the window itself.
 
         func update() {
             guard let start = animationStart else { return }
