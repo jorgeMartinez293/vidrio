@@ -34,6 +34,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         AttentionCenter.shared.start()
         // Reports from panes of a previous run can't match any pane now.
         try? FileManager.default.removeItem(at: AgentHooks.stateDirectory)
+        repairAgentHooks()
         if !didReceiveOpenFiles {
             createNewWindow()
         }
@@ -51,6 +52,34 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         LegacySerenoCleanup.run(
             on: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zshrc")
         )
+    }
+
+    /// The settings toggle installs the Claude hooks and the OpenCode plugin together, but
+    /// only fires on a change — and the toggle already reads as ON for users who had the
+    /// Claude hooks before OpenCode support existed, so they would never get the plugin.
+    /// Repair at launch instead: when either integration is present, refresh the shared
+    /// hook script and any stale plugin copy (older versions predate each other), but never
+    /// install an integration the user doesn't have. When neither is present, the feature
+    /// was turned off — leave it alone.
+    private func repairAgentHooks() {
+        let claudeInstalled = (try? AgentHooks.isInstalled(
+            in: AgentHooks.readSettings(at: AgentHooks.claudeSettingsFile)
+        )) ?? false
+        let openCodeInstalled = AgentHooks.isOpenCodeInstalled
+        guard claudeInstalled || openCodeInstalled else { return }
+        let scriptOnDisk = try? String(contentsOf: AgentHooks.scriptFile, encoding: .utf8)
+        let pluginOnDisk = try? String(contentsOf: AgentHooks.openCodePluginFile, encoding: .utf8)
+        let scriptStale = scriptOnDisk != AgentHooks.script
+        do {
+            if openCodeInstalled && (scriptStale || pluginOnDisk != AgentHooks.openCodePlugin) {
+                try AgentHooks.installOpenCode()
+            }
+            if claudeInstalled && scriptStale {
+                try AgentHooks.install()
+            }
+        } catch {
+            print("Agent hooks repair failed: \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Config
