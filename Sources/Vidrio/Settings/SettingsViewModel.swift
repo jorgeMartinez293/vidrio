@@ -34,7 +34,8 @@ final class SettingsViewModel: ObservableObject {
             unique.insert(store.current.fontName, at: 0)
         }
         self.monospaceFonts = unique
-        self.hooksInstalled = (try? AgentHooks.isInstalled(in: AgentHooks.readSettings(at: AgentHooks.claudeSettingsFile))) ?? false
+        self.hooksInstalled = AgentHooks.isOpenCodeInstalled
+            || (try? AgentHooks.isInstalled(in: AgentHooks.readSettings(at: AgentHooks.claudeSettingsFile))) ?? false
         // Other writers (vaho's themes) change the store directly;
         // without this, the next edit here would save a stale copy over their change.
         reloadObserver = NotificationCenter.default.addObserver(
@@ -79,8 +80,10 @@ final class SettingsViewModel: ObservableObject {
                 do {
                     if enabled {
                         try AgentHooks.install()
+                        try AgentHooks.installOpenCode()
                     } else {
                         try AgentHooks.uninstall()
+                        try AgentHooks.uninstallOpenCode()
                     }
                     self.hooksInstalled = enabled
                     self.hooksError = nil

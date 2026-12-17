@@ -29,6 +29,9 @@ enum AgentHooks {
     static let claudeSettingsFile = home.appendingPathComponent(".claude/settings.json")
 
     private static let marker = "vidrio-agent-state"
+    /// OpenCode has no hook system: the plugin installed by `installOpenCode` calls this
+    /// same script with `working` (session running), `waiting` (permission asked) and
+    /// `done` (session idle).
     private static let events: [(event: String, state: String)] = [
         ("UserPromptSubmit", "working"),
         ("PreToolUse", "working"),
@@ -52,13 +55,12 @@ enum AgentHooks {
     /// doesn't turn into "waiting" a minute later.
     static let script = """
     #!/bin/sh
-    # Reports Claude Code's state to the vidrio pane it runs in.
+    # Reports agent state to the vidrio pane it runs in. Called by Claude Code hooks
+    # ("working", "waiting", "done", subagent-start, subagent-stop) and by the OpenCode
+    # plugin ("working", "waiting", "done"), which the script treats identically.
     [ -n "$VIDRIO_PANE_ID" ] || exit 0
     case "$VIDRIO_PANE_ID" in *[!A-Za-z0-9-]*) exit 0 ;; esac
     input=$(cat)
-    if [ "$1" = waiting ]; then
-      case "$input" in *idle_prompt*|*"waiting for your input"*) exit 0 ;; esac
-    fi
     dir="$HOME/.config/vidrio/agent-state"
     # Subagent events pass the hook input through; the app parses it. $$ keeps names unique.
     case "$1" in subagent-start|subagent-stop)
@@ -67,6 +69,9 @@ enum AgentHooks {
       printf '%s' "$input" > "$dir/subagents/.$name" && mv "$dir/subagents/.$name" "$dir/subagents/$name"
       exit 0 ;;
     esac
+    if [ "$1" = waiting ]; then
+      case "$input" in *idle_prompt*|*"waiting for your input"*) exit 0 ;; esac
+    fi
     mkdir -p "$dir"
     tmp="$dir/.$VIDRIO_PANE_ID.$$"
     printf '%s\\n' "$1" > "$tmp" && mv "$tmp" "$dir/$VIDRIO_PANE_ID"
@@ -89,7 +94,9 @@ enum AgentHooks {
         var hooks = result["hooks"] as? [String: Any] ?? [:]
         for (event, state) in events {
             var entries = hooks[event] as? [Any] ?? []
-            let command = "\"\(scriptPath)\" \(state)"
+            // Shell-quote the argument: every state is a bare word today, but a future
+            // one that is not must not become a syntax error in the hook command.
+            let command = "\"\(scriptPath)\" '\(state)'"
             entries.append(["hooks": [["type": "command", "command": command]]])
             hooks[event] = entries
         }
@@ -131,6 +138,58 @@ enum AgentHooks {
 
     static func uninstall(settingsFile: URL = claudeSettingsFile) throws {
         try write(removed(try readSettings(at: settingsFile)), to: settingsFile)
+    }
+
+    // MARK: - OpenCode
+
+    /// OpenCode auto-loads every plugin under `~/.config/opencode/plugins/`, so installing
+    /// means writing this file; no config merge is needed.
+    static let openCodePluginFile = home.appendingPathComponent(".config/opencode/plugins/vidrio-state/index.ts")
+
+    static let openCodePlugin = """
+    // Installed by Vidrio. Reports OpenCode agent state to the vidrio pane running this
+    // session, using the same hook script Claude Code uses. The script does nothing
+    // outside a vidrio pane (VIDRIO_PANE_ID unset).
+    import { Plugin } from "@opencode/plugin"
+
+    const script = `${process.env.HOME}/.config/vidrio/bin/vidrio-agent-state`
+
+    function report(state: string) {
+      try {
+        Bun.spawn([script, state], { stdin: "ignore", stdout: "ignore", stderr: "ignore" })
+      } catch {}
+    }
+
+    export default Plugin.define({
+      id: "vidrio-state",
+      async setup(ctx) {
+        // The agent is working: stop the ring. Status is "busy" | "idle" | "retry".
+        ctx.session.hook("session.status", (event) => {
+          if (event.status === "busy") report("working")
+        })
+        // A permission question is pending: keep the ring and notify macOS.
+        ctx.session.hook("permission.asked", () => report("waiting"))
+        // The agent finished its turn: show the ring.
+        ctx.session.hook("session.idle", () => report("done"))
+      },
+    })
+    """
+
+    static func installOpenCode(pluginFile: URL = openCodePluginFile, scriptFile: URL = scriptFile) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: pluginFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try openCodePlugin.write(to: pluginFile, atomically: true, encoding: .utf8)
+        try fm.createDirectory(at: scriptFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try script.write(to: scriptFile, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptFile.path)
+    }
+
+    static func uninstallOpenCode(pluginFile: URL = openCodePluginFile) throws {
+        try? FileManager.default.removeItem(at: pluginFile.deletingLastPathComponent())
+    }
+
+    static var isOpenCodeInstalled: Bool {
+        FileManager.default.fileExists(atPath: openCodePluginFile.path)
     }
 
     /// Writes through a symlink, keeps permissions, and leaves a backup of the previous file.

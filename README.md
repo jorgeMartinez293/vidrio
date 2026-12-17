@@ -57,7 +57,7 @@ Every window is a grid of live terminal sessions.
 ## Working with agents
 
 - **Notifications.** Programs can notify through OSC 9, 99 or 777. Panes you aren't looking at get a ring, a Dock badge and a desktop notification. The ring's color can be changed in Settings.
-- **Pane status.** A dot shows whether the agent in a pane is working, waiting for you, done or stopped with an error. Turn on *Show Claude Code status on panes* in Settings to install the hooks. Any other tool can set the dot by writing `OSC 7771` with `working`, `waiting`, `done`, `error` or `ended`:
+- **Agent status.** Vidrio tracks whether the agent in a pane is working, waiting for you, done or stopped with an error: waiting, done and error send desktop notifications, and the workspace switcher shows a dot summarizing its panes. Turn on *Show agent status on panes* in Settings to install the Claude Code hooks and the OpenCode plugin (`~/.config/opencode/plugins/`). Any other tool can report the state by writing `OSC 7771` with `working`, `waiting`, `done`, `error` or `ended`:
 
   ```sh
   printf '\033]7771;working\007'

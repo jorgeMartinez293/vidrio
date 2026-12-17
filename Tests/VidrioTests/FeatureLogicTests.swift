@@ -84,9 +84,32 @@ struct AgentHooksTests {
         func command(_ event: String) -> String? {
             ((hooks?[event] as? [[String: Any]])?.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String
         }
-        #expect(command("SubagentStart") == "\"/x/vidrio-agent-state\" subagent-start")
-        #expect(command("SubagentStop") == "\"/x/vidrio-agent-state\" subagent-stop")
+        #expect(command("SubagentStart") == "\"/x/vidrio-agent-state\" 'subagent-start'")
+        #expect(command("SubagentStop") == "\"/x/vidrio-agent-state\" 'subagent-stop'")
         #expect(AgentHooks.isInstalled(in: merged))
+    }
+
+    @Test func testOpenCodePluginInstallUninstall() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vidrio-tests-\(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let pluginFile = dir.appendingPathComponent("plugins/vidrio-state/index.ts")
+        let script = dir.appendingPathComponent("bin/vidrio-agent-state")
+
+        try AgentHooks.installOpenCode(pluginFile: pluginFile, scriptFile: script)
+        #expect(fm.isExecutableFile(atPath: script.path))
+        let plugin = try String(contentsOf: pluginFile, encoding: .utf8)
+        // The plugin maps OpenCode events onto the states the hook script understands.
+        #expect(plugin.contains(#""session.status""#))
+        #expect(plugin.contains(#""permission.asked""#))
+        #expect(plugin.contains(#""session.idle""#))
+        #expect(plugin.contains("report(\"working\")"))
+        #expect(plugin.contains("report(\"waiting\")"))
+        #expect(plugin.contains("report(\"done\")"))
+
+        try AgentHooks.uninstallOpenCode(pluginFile: pluginFile)
+        #expect(!fm.fileExists(atPath: pluginFile.path))
     }
 
     /// Runs the hook script the way Claude Code does, with `home` as `$HOME`.

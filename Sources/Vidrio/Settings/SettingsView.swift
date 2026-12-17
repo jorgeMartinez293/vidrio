@@ -85,7 +85,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Show Claude Code status on panes", isOn: viewModel.agentHooksEnabled)
+                Toggle("Show agent status on panes", isOn: viewModel.agentHooksEnabled)
                 if let error = viewModel.hooksError {
                     Text(error).font(.caption).foregroundColor(.red)
                 }
@@ -99,7 +99,7 @@ struct SettingsView: View {
             } header: {
                 Text("Agents")
             } footer: {
-                Text("Adds hooks to ~/.claude/settings.json (a backup is kept next to it). Turning this off removes them. Each subagent gets its own pane, except the agent types listed above (comma-separated).")
+                Text("Adds hooks to ~/.claude/settings.json (a backup is kept next to it) and a plugin to ~/.config/opencode/plugins/, so both Claude Code and OpenCode report their state. Turning this off removes them. Each subagent gets its own pane, except the agent types listed above (comma-separated).")
             }
 
             Section {
