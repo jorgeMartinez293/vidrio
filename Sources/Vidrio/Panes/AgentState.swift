@@ -142,15 +142,23 @@ enum AgentHooks {
 
     // MARK: - OpenCode
 
-    /// OpenCode auto-loads every plugin under `~/.config/opencode/plugins/`, so installing
-    /// means writing this file; no config merge is needed.
-    static let openCodePluginFile = home.appendingPathComponent(".config/opencode/plugins/vidrio-state/index.ts")
+    /// OpenCode auto-loads plugins from `~/.config/opencode/plugins/<name>/`; a `tui.tsx`
+    /// entry runs in the TUI process, which inherits the pane's `VIDRIO_PANE_ID`. A server
+    /// plugin can't be used for this: the shared background server keeps the environment
+    /// of whichever pane started it, so reports would target the wrong pane (or none).
+    static let openCodePluginDirectory = home.appendingPathComponent(".config/opencode/plugins/vidrio-state")
+    static let openCodePluginFile = openCodePluginDirectory.appendingPathComponent("tui.tsx")
+    /// Older Vidrio versions installed a server plugin here. It registered hook names that
+    /// OpenCode never fires, and couldn't know the session's pane anyway.
+    private static let legacyOpenCodePluginFile = openCodePluginDirectory.appendingPathComponent("index.ts")
 
     static let openCodePlugin = """
-    // Installed by Vidrio. Reports OpenCode agent state to the vidrio pane running this
-    // session, using the same hook script Claude Code uses. The script does nothing
-    // outside a vidrio pane (VIDRIO_PANE_ID unset).
-    import { Plugin } from "@opencode/plugin"
+    // Installed by Vidrio. Reports the state of the OpenCode session shown in this pane to
+    // the shared vidrio hook script. The TUI plugin runs in the pane's terminal process, so
+    // it inherits VIDRIO_PANE_ID; the background server does not (it belongs to whichever
+    // pane started it). The script does nothing outside a vidrio pane.
+    import { Plugin } from "@opencode/plugin/tui"
+    import { createEffect } from "solid-js"
 
     const script = `${process.env.HOME}/.config/vidrio/bin/vidrio-agent-state`
 
@@ -162,23 +170,62 @@ enum AgentHooks {
 
     export default Plugin.define({
       id: "vidrio-state",
-      async setup(ctx) {
-        // The agent is working: stop the ring. Status is "busy" | "idle" | "retry".
-        ctx.session.hook("session.status", (event) => {
-          if (event.status === "busy") report("working")
+      setup(context) {
+        // This slot lives in the session view, so its render receives that session's ID.
+        context.ui.slot({
+          append: "session.composer.top",
+          render: (input) => {
+            let session: string | undefined
+            let last: string | undefined
+            let initial = true
+            createEffect(() => {
+              const sessionID = input?.sessionID
+              if (!sessionID) return
+              if (sessionID !== session) {
+                session = sessionID
+                last = undefined
+                initial = true
+              }
+              const data = context.data.session
+              const permissions = data.permission.list(sessionID)?.length ?? 0
+              const status = data.status(sessionID)
+              const message = data.message.list(sessionID)?.at(-1)
+              let next: string | undefined
+              // A pending permission question keeps the ring and notifies macOS.
+              if (permissions > 0) next = "waiting"
+              // The agent started a turn: the status is "running" | "idle" | "retry".
+              else if (status === "running") next = "working"
+              // The turn ended: the last message records how it finished.
+              else if (message?.type === "idle") {
+                if (message.outcome === "failed") next = "error"
+                else if (message.outcome === "interrupted") next = "ended"
+                else next = "done"
+              }
+              if (next === undefined || next === last) return
+              const first = initial
+              initial = false
+              last = next
+              // Opening a session that already finished is not a new completion.
+              if (first && (next === "done" || next === "error" || next === "ended")) return
+              report(next)
+            })
+            return null
+          },
         })
-        // A permission question is pending: keep the ring and notify macOS.
-        ctx.session.hook("permission.asked", () => report("waiting"))
-        // The agent finished its turn: show the ring.
-        ctx.session.hook("session.idle", () => report("done"))
       },
     })
     """
 
     static func installOpenCode(pluginFile: URL = openCodePluginFile, scriptFile: URL = scriptFile) throws {
         let fm = FileManager.default
-        try fm.createDirectory(at: pluginFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let directory = pluginFile.deletingLastPathComponent()
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         try openCodePlugin.write(to: pluginFile, atomically: true, encoding: .utf8)
+        // Drop the server plugin installed by earlier versions so OpenCode doesn't load
+        // both (the old one reports the background server's stale pane ID).
+        if pluginFile.lastPathComponent != legacyOpenCodePluginFile.lastPathComponent {
+            try? fm.removeItem(at: directory.appendingPathComponent(legacyOpenCodePluginFile.lastPathComponent))
+        }
         try fm.createDirectory(at: scriptFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try script.write(to: scriptFile, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptFile.path)
@@ -189,7 +236,9 @@ enum AgentHooks {
     }
 
     static var isOpenCodeInstalled: Bool {
-        FileManager.default.fileExists(atPath: openCodePluginFile.path)
+        let fm = FileManager.default
+        return fm.fileExists(atPath: openCodePluginFile.path)
+            || fm.fileExists(atPath: legacyOpenCodePluginFile.path)
     }
 
     /// Writes through a symlink, keeps permissions, and leaves a backup of the previous file.

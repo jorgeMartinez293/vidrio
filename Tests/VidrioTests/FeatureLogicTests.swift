@@ -94,19 +94,27 @@ struct AgentHooksTests {
         let dir = fm.temporaryDirectory.appendingPathComponent("vidrio-tests-\(UUID().uuidString)")
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: dir) }
-        let pluginFile = dir.appendingPathComponent("plugins/vidrio-state/index.ts")
+        let pluginDir = dir.appendingPathComponent("plugins/vidrio-state")
+        let pluginFile = pluginDir.appendingPathComponent("tui.tsx")
+        let legacyFile = pluginDir.appendingPathComponent("index.ts")
         let script = dir.appendingPathComponent("bin/vidrio-agent-state")
+
+        // An older install has the broken server plugin; installing replaces it.
+        try fm.createDirectory(at: pluginDir, withIntermediateDirectories: true)
+        try "// old server plugin".write(to: legacyFile, atomically: true, encoding: .utf8)
 
         try AgentHooks.installOpenCode(pluginFile: pluginFile, scriptFile: script)
         #expect(fm.isExecutableFile(atPath: script.path))
+        #expect(!fm.fileExists(atPath: legacyFile.path))
         let plugin = try String(contentsOf: pluginFile, encoding: .utf8)
-        // The plugin maps OpenCode events onto the states the hook script understands.
-        #expect(plugin.contains(#""session.status""#))
-        #expect(plugin.contains(#""permission.asked""#))
-        #expect(plugin.contains(#""session.idle""#))
-        #expect(plugin.contains("report(\"working\")"))
-        #expect(plugin.contains("report(\"waiting\")"))
-        #expect(plugin.contains("report(\"done\")"))
+        // The TUI plugin runs in the pane process and maps session state onto the script's states.
+        #expect(plugin.contains(#"@opencode/plugin/tui"#))
+        #expect(plugin.contains("permission.list"))
+        #expect(plugin.contains("createEffect"))
+        #expect(plugin.contains(#"next = "working""#))
+        #expect(plugin.contains(#"next = "waiting""#))
+        #expect(plugin.contains(#"next = "done""#))
+        #expect(plugin.contains(#"next = "error""#))
 
         try AgentHooks.uninstallOpenCode(pluginFile: pluginFile)
         #expect(!fm.fileExists(atPath: pluginFile.path))
