@@ -12,6 +12,21 @@ enum LegacySerenoCleanup {
     private static let firstLine = "# sereno"
     private static let lastLine = "sereno_greet"
 
+    /// Moves the greeter config and sprites from `~/.config/sereno` into `~/.config/vidrio`.
+    /// Never overwrites an existing destination; the rest of the old folder is left alone.
+    static func migrateConfig(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                              fileManager fm: FileManager = .default) {
+        let old = home.appendingPathComponent(".config/sereno")
+        let new = home.appendingPathComponent(".config/vidrio")
+        try? fm.createDirectory(at: new, withIntermediateDirectories: true)
+        for (from, to) in [("config.json", "greeter.json"), ("sprites", "sprites")] {
+            let dest = new.appendingPathComponent(to)
+            if !fm.fileExists(atPath: dest.path) {
+                try? fm.moveItem(at: old.appendingPathComponent(from), to: dest)
+            }
+        }
+    }
+
     /// `contents` without the sereno block, or nil if it has none. Works on whole lines, so
     /// the lines around the block stay separate.
     static func stripped(_ contents: String) -> String? {

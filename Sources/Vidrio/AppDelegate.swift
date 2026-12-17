@@ -47,6 +47,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Idempotent: no-ops once the block is gone.
     private func removeLegacySerenoShellIntegration() {
+        LegacySerenoCleanup.migrateConfig()
         LegacySerenoCleanup.run(
             on: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zshrc")
         )
@@ -177,7 +178,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ])
 
         _ = addMenu("Workspaces", [
-            .workspaceSwitcher, nil, .newWorkspace, .renameWorkspace, nil, .nextWorkspace, .previousWorkspace,
+            .workspaceSwitcher, nil, .newWorkspace, .renameWorkspace, .moveToWorkspace, nil, .nextWorkspace, .previousWorkspace,
         ])
 
         let windowMenu = addMenu("Window", [.minimizeWindow])
@@ -280,6 +281,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    /// One dot per distinct state among `panes`, most urgent first: waiting for input, error,
+    /// done (or any other unread activity), working.
+    private static func statusDots(of panes: [TerminalViewController]) -> [NSColor] {
+        let states = Set(panes.compactMap { $0.agentState ?? ($0.hasUnreadActivity ? .done : nil) })
+        return [AgentState.waiting, .error, .done, .working]
+            .filter(states.contains).map { PaneStatusView.color(for: $0) }
+    }
+
     private func workspaceItems(ports: [pid_t: [Int]]) -> [PaletteItem] {
         var items = workspaces.workspaces.map { workspace -> PaletteItem in
             let panes = grids(in: workspace.id).flatMap(\.paneControllers)
@@ -290,7 +299,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let isActive = workspace.id == workspaces.activeID
             return PaletteItem(
                 title: workspace.name, subtitle: details.joined(separator: "  ·  "),
-                shortcut: isActive ? "Current" : ""
+                shortcut: isActive ? "Current" : "", dots: Self.statusDots(of: panes)
             ) { [weak self] in
                 self?.activateWorkspace(workspace.id)
             }
@@ -312,6 +321,75 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let active = workspaces.active
         guard let name = askForName(title: "Rename Workspace", initial: active.name) else { return }
         workspaces.rename(active.id, to: name)
+    }
+
+    @objc func moveFocusedPaneToWorkspace(_ sender: Any?) {
+        guard let window = NSApp.keyWindow as? TransparentWindow, window.delegate != nil,
+              let source = window.workspaceID else { return }
+        let grid = window.contentViewController as? GridViewController
+        guard let pane = grid?.paneControllers.first(where: { grid?.isFocused($0) == true })
+            ?? window.contentViewController as? TerminalViewController else { return }
+        var items = workspaces.workspaces.filter { $0.id != source }.map { workspace in
+            PaletteItem(title: workspace.name, subtitle: "Workspace") { [weak self, weak pane, weak window] in
+                guard let self, let pane, let window else { return }
+                self.move(pane, from: window, to: workspace.id)
+            }
+        }
+        items.append(PaletteItem(title: "New Workspace") { [weak self, weak pane, weak window] in
+            guard let self, let pane, let window,
+                  let name = self.askForName(title: "New Workspace", initial: "Workspace \(self.workspaces.workspaces.count + 1)")
+            else { return }
+            self.move(pane, from: window, to: self.workspaces.add(name: name).id)
+        })
+        palette.show(items: items, placeholder: "Move pane to workspace…", over: window)
+    }
+
+    /// Moves `pane` and its subagent panes into workspace `target` with their
+    /// shells alive: the whole window if they are all it holds, otherwise into
+    /// the target's front grid (or a new window there).
+    private func move(_ pane: TerminalViewController, from window: TransparentWindow, to target: UUID) {
+        guard let source = window.workspaceID, source != target, window.delegate != nil else { return }
+        let grid = window.contentViewController as? GridViewController
+        let subagents = grid?.paneControllers.filter { $0 !== pane && $0.subagentParentID == pane.paneID } ?? []
+        guard let grid, grid.paneControllers.count > 1 + subagents.count else {
+            window.workspaceID = target
+            activateWorkspace(target)
+            removeWorkspaceIfEmpty(source)
+            reveal(pane)
+            return
+        }
+        // Resolved before detaching, so a pane is never left without a grid.
+        var destination: GridViewController?
+        if let fallback = grids(in: target).first {
+            activateWorkspace(target)
+            let front = orderedTerminalWindows()
+                .first { ($0 as? TransparentWindow)?.workspaceID == target && $0.contentViewController is GridViewController }
+            destination = front?.contentViewController as? GridViewController ?? fallback
+        }
+        guard let detached = grid.detachPane(pane) else { return }
+        let detachedSubagents = subagents.compactMap { grid.detachPane($0) }
+        if let destination {
+            if detachedSubagents.isEmpty {
+                destination.adopt(detached, placement: .fill)
+            } else {
+                // Subagents keep their own column, right of the parent's.
+                destination.adopt(
+                    [detached] + detachedSubagents, columnCounts: [1, detachedSubagents.count],
+                    focusedOffset: 0, placement: .right
+                )
+            }
+            reveal(detached)
+        } else {
+            // Shown before switching, so activating doesn't open a fresh shell window.
+            let newWindow = createWindow(adopting: detached, droppedAt: window.frame, workspaceID: target)
+            let newGrid = newWindow.contentViewController as? GridViewController
+            newGrid?.adopt(detachedSubagents, columnCounts: [detachedSubagents.count], focusedOffset: 0, placement: .right)
+            activateWorkspace(target)
+            // `reveal` can't be used: the grid may not have adopted `detached` yet.
+            NSApp.activate(ignoringOtherApps: true)
+            newWindow.makeKeyAndOrderFront(nil)
+            newGrid?.focus(detached)
+        }
     }
 
     @objc func selectNextWorkspace(_ sender: Any?) {
@@ -447,9 +525,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// window, live shell included, instead of starting a new shell. The
     /// window's top-left corner goes where the pane was dropped
     /// (`droppedFrame`, screen coordinates), kept on screen. Returns the
-    /// window's frame.
+    /// window.
     @discardableResult
-    func createWindow(adopting pane: TerminalViewController, droppedAt droppedFrame: NSRect) -> NSRect {
+    func createWindow(
+        adopting pane: TerminalViewController, droppedAt droppedFrame: NSRect, workspaceID: UUID? = nil
+    ) -> TransparentWindow {
         let size = defaultWindowSize()
         var frame = NSRect(
             x: droppedFrame.minX, y: droppedFrame.maxY - size.height,
@@ -466,10 +546,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
         }
 
-        let newWindow = makeGridWindow(frame: frame, workspaceID: workspaces.activeID)
+        let newWindow = makeGridWindow(frame: frame, workspaceID: workspaceID ?? workspaces.activeID)
         (newWindow.contentViewController as? GridViewController)?.initialPane = pane
         newWindow.makeKeyAndOrderFront(nil)
-        return frame
+        return newWindow
     }
 
     /// ⌘-drag by the top strip onto another window merges this window's
@@ -492,7 +572,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 at: mouse,
                 candidates: { [weak self] in self?.orderedTerminalWindows() ?? [] },
                 openWindow: { [weak self] pane, droppedFrame in
-                    self?.createWindow(adopting: pane, droppedAt: droppedFrame) ?? droppedFrame
+                    self?.createWindow(adopting: pane, droppedAt: droppedFrame).frame ?? droppedFrame
                 }
             )
         }

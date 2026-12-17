@@ -4,6 +4,8 @@ struct PaletteItem {
     let title: String
     var subtitle: String = ""
     var shortcut: String = ""
+    /// Status dots shown before the title, most important first.
+    var dots: [NSColor] = []
     let action: @MainActor () -> Void
 }
 
@@ -210,7 +212,7 @@ final class CommandPaletteController: NSObject, NSTableViewDataSource, NSTableVi
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let item = visible[row]
-        return PaletteRowView(title: item.title, subtitle: item.subtitle, shortcut: item.shortcut)
+        return PaletteRowView(title: item.title, subtitle: item.subtitle, shortcut: item.shortcut, dots: item.dots)
     }
 }
 
@@ -219,7 +221,7 @@ private final class PalettePanel: NSPanel {
 }
 
 private final class PaletteRowView: NSView {
-    init(title: String, subtitle: String, shortcut: String) {
+    init(title: String, subtitle: String, shortcut: String, dots: [NSColor]) {
         super.init(frame: .zero)
         let titleLabel = NSTextField(labelWithString: title)
         titleLabel.font = .systemFont(ofSize: 13, weight: .medium)
@@ -235,7 +237,20 @@ private final class PaletteRowView: NSView {
         shortcutLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         shortcutLabel.setContentHuggingPriority(.required, for: .horizontal)
 
-        let text = NSStackView(views: [titleLabel, subtitleLabel])
+        let dotViews = dots.map { color -> NSView in
+            let dot = NSView()
+            dot.wantsLayer = true
+            dot.layer?.backgroundColor = color.cgColor
+            dot.layer?.cornerRadius = 4
+            dot.translatesAutoresizingMaskIntoConstraints = false
+            dot.widthAnchor.constraint(equalToConstant: 8).isActive = true
+            dot.heightAnchor.constraint(equalToConstant: 8).isActive = true
+            return dot
+        }
+        let titleRow = NSStackView(views: [titleLabel] + dotViews)
+        titleRow.spacing = 5
+
+        let text = NSStackView(views: [titleRow, subtitleLabel])
         text.orientation = .vertical
         text.alignment = .leading
         text.spacing = 1

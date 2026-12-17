@@ -53,6 +53,14 @@ struct SubagentEventTests {
         #expect(tracker.start(agentID: "c", parentPaneID: "q") == nil)
     }
 
+    @Test func testCrabNamedByAgentType() {
+        var tracker = SubagentTracker()
+        #expect(tracker.start(agentID: "a", parentPaneID: "p", agentType: "crabs:watson") == 5)
+        #expect(tracker.start(agentID: "b", parentPaneID: "p", agentType: "crabs:watson") == 5)
+        #expect(tracker.start(agentID: "c", parentPaneID: "p", agentType: "Little-John") == 6)
+        #expect(tracker.start(agentID: "d", parentPaneID: "p", agentType: "Explore") == 4)
+    }
+
     @Test func testTrackerForgetsEndedParent() {
         var tracker = SubagentTracker()
         _ = tracker.start(agentID: "a", parentPaneID: "p")

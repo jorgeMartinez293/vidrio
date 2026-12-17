@@ -169,6 +169,9 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     /// Top of the pane's content: the terminal's top, or the subagent header's when it has one.
     private var terminalTopConstraint: NSLayoutConstraint!
     private var subagentHeader: SubagentHeaderView?
+    var isSubagent: Bool { subagentHeader != nil }
+    /// `paneID` of the pane whose subagent this pane shows, if any; groups it with its siblings in the grid.
+    var subagentParentID: String?
     private var terminalLeadingConstraint: NSLayoutConstraint!
     private var terminalTrailingConstraint: NSLayoutConstraint!
     private var terminalBottomConstraint: NSLayoutConstraint!
@@ -306,7 +309,16 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         guard foreground > 0, foreground != process.shellPid else { return nil }
         var buffer = [CChar](repeating: 0, count: 256)
         guard proc_name(foreground, &buffer, UInt32(buffer.count)) > 0 else { return "A program" }
-        return String(cString: buffer)
+        let name = String(cString: buffer)
+        // Claude Code known to be finished or errored loses nothing. An unknown state (hooks not
+        // installed, stale report) may be mid-turn, so it still asks.
+        // The native installer runs ~/.local/share/claude/versions/<version>, so proc_name is the version.
+        // shortcut: matches that install path; an npm install (process "node") falls back to asking.
+        var path = [CChar](repeating: 0, count: 4096)
+        let isClaude = proc_pidpath(foreground, &path, UInt32(path.count)) > 0
+            && String(cString: path).contains("/claude/versions/")
+        if isClaude, agentState == .done || agentState == .error { return nil }
+        return name
     }
 
     var busyProcessNames: [String] { busyProcessName.map { [$0] } ?? [] }
@@ -971,7 +983,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     }
 
     /// The sprite the greeter should show right now: the fixed selection from
-    /// `~/.config/sereno/config.json`, or a random one — same default as sereno's greet.sh.
+    /// `~/.config/vidrio/greeter.json`, or a random one — same default as sereno's greet.sh.
     private static func resolveGreeterSprite(config: GreeterConfig) -> URL? {
         if let filename = config.selectedSprite {
             let url = SpriteManager.spritesDir.appendingPathComponent(filename)

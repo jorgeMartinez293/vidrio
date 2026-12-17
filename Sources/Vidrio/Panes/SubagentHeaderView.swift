@@ -5,19 +5,19 @@ import Cocoa
 struct HeaderLayout: Equatable {
     var showSprite: Bool
     var spriteScale: Int
-    /// Text lines in the right column: name, tool, counters, time (the divider not counted).
+    /// Text lines in the right column: name, status, counters, time.
     var rightLines: Int
-    var promptLines: Int
 
-    /// Right column: its lines plus a half-line divider under the name.
-    func rightBlock(lineHeight: CGFloat) -> CGFloat { CGFloat(rightLines) * lineHeight + lineHeight / 2 }
+    func rightBlock(lineHeight: CGFloat) -> CGFloat { CGFloat(rightLines) * lineHeight }
 
-    /// Box padding above and below the content.
+    /// Box padding above the content.
     static func padding(lineHeight: CGFloat) -> CGFloat { lineHeight / 4 }
 
+    /// Two blank rows between the sprite and the bottom line.
+    static func bottomGap(lineHeight: CGFloat) -> CGFloat { 2 * lineHeight }
+
     func height(lineHeight: CGFloat) -> CGFloat {
-        let prompt = promptLines > 0 ? lineHeight / 2 + CGFloat(promptLines) * lineHeight : 0
-        return 2 * Self.padding(lineHeight: lineHeight) + rightBlock(lineHeight: lineHeight) + prompt
+        Self.padding(lineHeight: lineHeight) + rightBlock(lineHeight: lineHeight) + Self.bottomGap(lineHeight: lineHeight)
     }
 
     /// Right column x offset from the box's leading edge.
@@ -25,27 +25,22 @@ struct HeaderLayout: Equatable {
         charWidth + (showSprite ? CGFloat(16 * spriteScale) + charWidth : 0)
     }
 
-    static func compute(paneWidth: CGFloat, paneHeight: CGFloat, charWidth: CGFloat, lineHeight: CGFloat,
-                        promptWrappedLines: Int) -> HeaderLayout {
-        var layout = HeaderLayout(showSprite: true, spriteScale: 1, rightLines: 4,
-                                  promptLines: min(max(promptWrappedLines, 0), 3))
-        // Over half the pane: prompt to 1 line, then drop time and counters, then the prompt.
+    static func compute(paneWidth: CGFloat, paneHeight: CGFloat, charWidth: CGFloat, lineHeight: CGFloat) -> HeaderLayout {
+        var layout = HeaderLayout(showSprite: true, spriteScale: 1, rightLines: 4)
+        // Over half the pane: drop time, then counters.
         let limit = paneHeight / 2
-        if layout.height(lineHeight: lineHeight) > limit { layout.promptLines = min(layout.promptLines, 1) }
         while layout.height(lineHeight: lineHeight) > limit, layout.rightLines > 2 { layout.rightLines -= 1 }
-        if layout.height(lineHeight: lineHeight) > limit { layout.promptLines = 0 }
 
-        // Inside the box with a 2 pt margin, so sprites that fill their top row clear the stroke.
-        let spriteRoom = layout.rightBlock(lineHeight: lineHeight) + 2 * padding(lineHeight: lineHeight) - 4
-        layout.spriteScale = max(1, Int(spriteRoom / 10))
+        // 4 pt margin, so sprites that fill their top row stay clear of the text block's edge.
+        layout.spriteScale = max(1, Int((layout.rightBlock(lineHeight: lineHeight) - 4) / 10))
         let textWidth = paneWidth - layout.textX(charWidth: charWidth) - charWidth
         layout.showSprite = charWidth > 0 && textWidth >= 16 * charWidth
         return layout
     }
 }
 
-/// The fixed box on top of a subagent pane: the crab, who it is, what it runs, counters,
-/// time, tokens and the last prompt. Fed by `OSC 7772` (`SubagentStatus`).
+/// The fixed box on top of a subagent pane: the crab, who it is, whether it works, counters,
+/// time and tokens. Fed by `OSC 7772` (`SubagentStatus`).
 final class SubagentHeaderView: NSView {
     let crab: CrabSprite
     var status = SubagentStatus() { didSet { received = true; contentChanged() } }
@@ -59,7 +54,9 @@ final class SubagentHeaderView: NSView {
     private var charWidth: CGFloat = 8
     private var textColor = NSColor.textColor
     private var secondaryColor = NSColor.secondaryLabelColor
-    private var layoutCache = HeaderLayout(showSprite: false, spriteScale: 1, rightLines: 4, promptLines: 0)
+    /// Everything but the name.
+    private let grayColor = NSColor(srgbRed: 0.6, green: 0.6, blue: 0.6, alpha: 1)
+    private var layoutCache = HeaderLayout(showSprite: false, spriteScale: 1, rightLines: 4)
     private var step = 0
     private var animation: Timer?
     private var occlusionObserver: NSObjectProtocol?
@@ -87,22 +84,10 @@ final class SubagentHeaderView: NSView {
         contentChanged()
     }
 
-    private var promptText: String { status.prompt.isEmpty ? "" : "> " + status.prompt }
-
-    private func wrappedPromptLines(width: CGFloat) -> Int {
-        guard !promptText.isEmpty, width > 0 else { return 0 }
-        let rect = (promptText as NSString).boundingRect(
-            with: NSSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin], attributes: [.font: font]
-        )
-        return Int(ceil(rect.height / lineHeight))
-    }
-
     private func computeLayout() -> HeaderLayout {
         let width = bounds.width
         return HeaderLayout.compute(
-            paneWidth: width, paneHeight: superview?.bounds.height ?? 0, charWidth: charWidth,
-            lineHeight: lineHeight, promptWrappedLines: wrappedPromptLines(width: width - 2 * charWidth)
+            paneWidth: width, paneHeight: superview?.bounds.height ?? 0, charWidth: charWidth, lineHeight: lineHeight
         )
     }
 
@@ -133,21 +118,19 @@ final class SubagentHeaderView: NSView {
 
     // MARK: - Drawing
 
-    /// Uses the layout from the last measure: a tick redraws, it never re-measures the prompt.
+    /// Uses the layout from the last measure: a tick redraws.
     override func draw(_ dirtyRect: NSRect) {
         let layout = layoutCache
         let lh = lineHeight, cw = charWidth, pad = HeaderLayout.padding(lineHeight: lh)
         let right = layout.rightBlock(lineHeight: lh)
 
-        let box = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
-        box.lineWidth = 1
-        secondaryColor.setStroke()
-        box.stroke()
+        // Bottom line: separates the header from the tool calls below.
+        rule(y: bounds.height - 1, from: cw, to: bounds.width - cw)
 
         if layout.showSprite, let context = NSGraphicsContext.current {
             let size = CGFloat(layout.spriteScale)
             let height = 10 * size
-            let rect = NSRect(x: cw, y: max(0, (2 * pad + right - height) / 2), width: 16 * size, height: height)
+            let rect = NSRect(x: cw, y: pad + right - height, width: 16 * size, height: height)
             context.imageInterpolation = .none
             NSImage(cgImage: crab.frames[currentFrame], size: rect.size).draw(in: rect)
         }
@@ -155,41 +138,29 @@ final class SubagentHeaderView: NSView {
         let x = layout.textX(charWidth: cw)
         let width = max(0, bounds.width - x - cw)
         var y = pad
-        let work = status.work.isEmpty ? fallbackWork : status.work
-        line(NSAttributedString(string: work.isEmpty ? crab.name : "\(crab.name) · \(work)", attributes: [
+        let work = status.model.isEmpty ? (status.work.isEmpty ? fallbackWork : status.work) : SubagentStatus.modelName(status.model)
+        let title = NSMutableAttributedString(string: crab.name, attributes: [
             .font: NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask), .foregroundColor: textColor,
-        ]), at: y, x: x, width: width)
+        ])
+        if !work.isEmpty {
+            title.append(NSAttributedString(string: " \(work)", attributes: [.font: font, .foregroundColor: grayColor]))
+        }
+        line(title, at: y, x: x, width: width)
         y += lh
-        rule(y: y + lh / 4, from: x, to: x + width)
-        y += lh / 2
         for row in rightRows().prefix(layout.rightLines - 1) {
             line(row, at: y, x: x, width: width)
             y += lh
         }
-
-        guard layout.promptLines > 0 else { return }
-        let promptTop = pad + right
-        rule(y: promptTop + lh / 4, from: cw, to: bounds.width - cw)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byWordWrapping
-        (promptText as NSString).draw(
-            with: NSRect(x: cw, y: promptTop + lh / 2, width: bounds.width - 2 * cw, height: CGFloat(layout.promptLines) * lh),
-            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-            attributes: [.font: font, .foregroundColor: textColor, .paragraphStyle: paragraph]
-        )
     }
 
-    /// Tool, counters, time and tokens; empty until the first status arrives.
+    /// Status, counters, time and tokens; empty until the first status arrives.
     private func rightRows() -> [NSAttributedString] {
         guard received else { return [] }
-        let plain: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor]
-        let dim: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: secondaryColor]
-        let tool = status.finishedAt != nil
-            ? NSAttributedString(string: "finished", attributes: dim)
-            : NSAttributedString(string: status.tool, attributes: status.toolRunning ? plain : dim)
+        let dim: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: grayColor]
+        let state = status.finishedAt != nil ? "finished" : "working"
+        let tool = NSAttributedString(string: status.effort.isEmpty ? state : "\(state) with \(status.effort) effort", attributes: dim)
         let counters = NSMutableAttributedString(string: "\(status.tools) tools · ", attributes: dim)
-        counters.append(NSAttributedString(string: "\(status.errors) errors", attributes: status.errors > 0
-            ? [.font: font, .foregroundColor: NSColor.systemRed] : dim))
+        counters.append(NSAttributedString(string: "\(status.errors) errors", attributes: dim))
         let time = NSAttributedString(string: "\(Self.elapsed(status)) · \(Self.tokens(status.tokens)) tokens", attributes: dim)
         return [tool, counters, time]
     }
@@ -219,7 +190,7 @@ final class SubagentHeaderView: NSView {
     }
 
     override func accessibilityLabel() -> String? {
-        [crab.name, status.work.isEmpty ? fallbackWork : status.work, status.tool].filter { !$0.isEmpty }.joined(separator: ", ")
+        [crab.name, status.work.isEmpty ? fallbackWork : status.work, status.finishedAt != nil ? "finished" : "working"].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     // MARK: - Animation

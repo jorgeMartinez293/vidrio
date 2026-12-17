@@ -22,7 +22,7 @@ enum DisplayMode: String, Codable, CaseIterable {
 }
 
 /// File format unchanged from sereno's `ConfigManager`/`SerenoConfig` so an
-/// existing `~/.config/sereno/config.json` keeps working without migration.
+/// old `~/.config/sereno/config.json` is moved to `~/.config/vidrio/greeter.json` at launch.
 struct GreeterConfig: Codable {
     var selectedSprite: String?
     var displayMode: DisplayMode

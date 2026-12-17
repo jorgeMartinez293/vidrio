@@ -35,11 +35,12 @@ final class SubagentPanes {
               let parent = AttentionCenter.shared.pane(withID: event.parentPaneID),
               let grid = parent.view.window?.contentViewController as? GridViewController,
               let executable = Bundle.main.executablePath,
-              let crab = tracker.start(agentID: event.agentID, parentPaneID: event.parentPaneID)
+              let crab = tracker.start(agentID: event.agentID, parentPaneID: event.parentPaneID, agentType: event.agentType)
         else { return }
         let pane = grid.addPane(
             command: ScriptLaunch(executable: executable, args: [SubagentViewer.flag, event.transcriptPath, event.agentType]),
-            takeFocus: false
+            takeFocus: false,
+            subagentOf: parent
         )
         pane.showSubagentHeader(crab: crab, fallbackWork: event.agentType)
         panes.setObject(pane, forKey: event.agentID as NSString)
@@ -49,26 +50,20 @@ final class SubagentPanes {
     /// The parent's Claude session ended: subagents still marked running will never stop.
     func parentEnded(_ parent: TerminalViewController) {
         for id in tracker.forget(parentPaneID: parent.paneID) {
-            if let pane = panes.object(forKey: id as NSString) {
-                AttentionCenter.shared.apply(AgentStateReport(state: .done), to: pane)
-            }
-            panes.removeObject(forKey: id as NSString)
+            close(id)
         }
     }
 
+    /// Closes the subagent's pane without confirmation; a no-op if the user already closed it.
+    private func close(_ agentID: String) {
+        defer { panes.removeObject(forKey: agentID as NSString) }
+        guard let pane = panes.object(forKey: agentID as NSString),
+              let grid = pane.view.window?.contentViewController as? GridViewController else { return }
+        grid.closePane(pane)
+    }
+
     private func stop(_ event: SubagentEvent) {
-        guard let result = tracker.stop(agentID: event.agentID) else { return }
-        if let pane = panes.object(forKey: event.agentID as NSString) {
-            AttentionCenter.shared.apply(AgentStateReport(state: .done), to: pane)
-        }
-        panes.removeObject(forKey: event.agentID as NSString)
-        // While the parent is still working its own "Finished" follows, so this would be noise.
-        guard result.wasLast,
-              let parent = AttentionCenter.shared.pane(withID: result.parentPaneID),
-              parent.agentState != .working
-        else { return }
-        AttentionCenter.shared.notify(
-            parent, message: TerminalMessage(title: parent.displayTitle, body: "All subagents finished")
-        )
+        guard tracker.stop(agentID: event.agentID) != nil else { return }
+        close(event.agentID)
     }
 }

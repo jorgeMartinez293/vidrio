@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Sheet that lists the themed sprite packs published alongside vidrio and
-/// lets the user download them into ~/.config/sereno/sprites.
+/// lets the user download them into ~/.config/vidrio/sprites.
 struct PackStoreView: View {
     @ObservedObject var spriteManager: SpriteManager
     let accentColor: Color

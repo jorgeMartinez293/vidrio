@@ -12,7 +12,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     case focusUp, focusDown, focusLeft, focusRight
     case focusPane1, focusPane2, focusPane3, focusPane4, focusPane5
     case focusPane6, focusPane7, focusPane8, focusPane9
-    case workspaceSwitcher, newWorkspace, renameWorkspace, nextWorkspace, previousWorkspace
+    case workspaceSwitcher, newWorkspace, renameWorkspace, moveToWorkspace, nextWorkspace, previousWorkspace
 
     var id: String { rawValue }
 
@@ -43,6 +43,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .workspaceSwitcher: return "Switch Workspace…"
         case .newWorkspace: return "New Workspace…"
         case .renameWorkspace: return "Rename Workspace…"
+        case .moveToWorkspace: return "Move Pane to Workspace…"
         case .nextWorkspace: return "Next Workspace"
         case .previousWorkspace: return "Previous Workspace"
         default: return "Focus Pane \(paneNumber ?? 0)"
@@ -81,6 +82,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .workspaceSwitcher: return "cmd+shift+o"
         case .newWorkspace: return "option+cmd+n"
         case .renameWorkspace: return ""
+        case .moveToWorkspace: return ""
         case .nextWorkspace: return "ctrl+cmd+right"
         case .previousWorkspace: return "ctrl+cmd+left"
         default: return "ctrl+\(paneNumber ?? 1)"
@@ -116,6 +118,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .workspaceSwitcher: return #selector(AppDelegate.showWorkspaceSwitcher(_:))
         case .newWorkspace: return #selector(AppDelegate.newWorkspace(_:))
         case .renameWorkspace: return #selector(AppDelegate.renameWorkspace(_:))
+        case .moveToWorkspace: return #selector(AppDelegate.moveFocusedPaneToWorkspace(_:))
         case .nextWorkspace: return #selector(AppDelegate.selectNextWorkspace(_:))
         case .previousWorkspace: return #selector(AppDelegate.selectPreviousWorkspace(_:))
         default: return #selector(GridViewController.focusPaneByNumber(_:))

@@ -35,6 +35,13 @@ enum CrabSprites {
         [1, 3, 1, 3, 1, 2, 1, 1, 1, 1, 1, 1],
     ]
 
+    /// The crab a subagent type is named after, ignoring a plugin prefix and case:
+    /// `crabs:little-john` is Little John. Nil for any other type.
+    static func number(forAgentType type: String) -> Int? {
+        let name = (type.split(separator: ":").last ?? "").replacingOccurrences(of: "-", with: " ")
+        return names.firstIndex { $0.caseInsensitiveCompare(name) == .orderedSame }.map { $0 + 1 }
+    }
+
     /// Wraps, so any number maps to a crab: 9 is 1, 0 is 8.
     static func crab(_ number: Int) -> CrabSprite {
         all[((number - 1) % count + count) % count]

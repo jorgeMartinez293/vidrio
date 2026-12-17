@@ -17,7 +17,7 @@ class SpriteManager: ObservableObject {
 
     static let spritesDir: URL = {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config/sereno/sprites")
+            .appendingPathComponent(".config/vidrio/sprites")
     }()
 
     /// Sprites left behind by an old pokefetch install; read-only fallback until

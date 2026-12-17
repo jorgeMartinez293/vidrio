@@ -105,6 +105,9 @@ class GridViewController: NSViewController, TerminalHosting {
     /// Moves cells by hand while a pane is dragged and as everything
     /// settles after the drop, so slots can change mid-flight.
     private lazy var springs = FrameSpringAnimator(host: view)
+    /// Bumped by each animated relayout, so only the latest one shrinks
+    /// the backdrops it enlarged.
+    private var backdropGeneration = 0
     /// Drop shadow under the lifted pane. A separate view because cells
     /// clip to their rounded corners, which would clip their own shadow.
     private let liftShadow = LiftShadowView()
@@ -154,12 +157,17 @@ class GridViewController: NSViewController, TerminalHosting {
     /// Adds a pane running a shell, or `command` if given. With `takeFocus` false the
     /// focused pane keeps the keyboard.
     @discardableResult
-    func addPane(command: ScriptLaunch? = nil, takeFocus: Bool = true) -> TerminalViewController {
+    /// With `subagentOf`, the pane is that pane's subagent and joins the
+    /// subagent column right of it (see `GridLayout.appending(_:besideParent:)`).
+    func addPane(
+        command: ScriptLaunch? = nil, takeFocus: Bool = true, subagentOf parent: TerminalViewController? = nil
+    ) -> TerminalViewController {
         exitZoom()
         let controller = TerminalViewController()
         controller.settings = settings
         controller.command = command
         controller.takesFocusOnAppear = takeFocus
+        controller.subagentParentID = parent?.paneID
         // A new pane continues where the focused one is working.
         if panes.indices.contains(focusedIndex) {
             controller.initialDirectory = panes[focusedIndex].controller.currentDirectory
@@ -176,6 +184,12 @@ class GridViewController: NSViewController, TerminalHosting {
         installStatusView(of: panes[panes.count - 1])
         addChild(controller)
         view.addSubview(cell, positioned: .below, relativeTo: slotPreview)
+        // Start off the nearest window edge (not for a window's first pane, which keeps the default entrance) so the pane slides in rather than growing from a corner.
+        if panes.count > 1, zoomedPane == nil, paneDrag == nil, !isPreviewingMerge, !view.bounds.isEmpty, let target = targetFrames().last {
+            cell.frame = GridLayout.offscreenStart(for: target, in: view.bounds)
+            setTerminalSize(of: panes[panes.count - 1], to: target.size)
+            panes[panes.count - 1].cellBackdrop.frame = NSRect(origin: .zero, size: target.size)
+        }
         relayout(animated: true)
         return controller
     }
@@ -216,8 +230,15 @@ class GridViewController: NSViewController, TerminalHosting {
         }
 
         panes.append(Pane(controller: controller, cell: cell, cellBackdrop: cellBackdrop, statusView: statusView))
-        if placingInColumns {
-            columns = GridLayout.appending(panes.count - 1, to: columns)
+        guard placingInColumns else { return }
+        let index = panes.count - 1
+        if let parentID = controller.subagentParentID,
+           let parent = panes.firstIndex(where: { $0.controller.paneID == parentID }) {
+            columns = GridLayout.appending(index, besideParent: parent, to: columns) {
+                self.panes[$0].controller.subagentParentID == parentID
+            }
+        } else {
+            columns = GridLayout.appending(index, to: columns)
         }
     }
 
@@ -512,7 +533,7 @@ class GridViewController: NSViewController, TerminalHosting {
         AttentionCenter.shared.markRead(panes[focusedIndex].controller)
     }
 
-    private func closePane(_ controller: TerminalViewController) {
+    func closePane(_ controller: TerminalViewController) {
         guard let idx = panes.firstIndex(where: { $0.controller === controller }),
               !panes[idx].isClosing else { return }
         // Pane indices are about to shift under the drag; put it back first.
@@ -654,7 +675,14 @@ class GridViewController: NSViewController, TerminalHosting {
                 }
                 if animated {
                     pane.cell.animator().frame = target
-                    pane.cellBackdrop.animator().frame = NSRect(origin: .zero, size: target.size)
+                    // Glass resizes behind the cell's own animation, so a
+                    // growing pane's blur lagged its edge. The backdrop jumps
+                    // to the larger of both sizes instead (the cell clips it)
+                    // and takes the target once the animation ends.
+                    let current = pane.cellBackdrop.frame.size
+                    pane.cellBackdrop.frame = NSRect(origin: .zero, size: NSSize(
+                        width: max(current.width, target.width), height: max(current.height, target.height)
+                    ))
                 } else {
                     pane.cell.frame = target
                     pane.cellBackdrop.frame = NSRect(origin: .zero, size: target.size)
@@ -678,10 +706,18 @@ class GridViewController: NSViewController, TerminalHosting {
         }
         // Sped up well past macOS's default 0.25s so darting between panes
         // reads as a quick slide rather than a laggy animation.
+        backdropGeneration += 1
+        let generation = backdropGeneration
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.09
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             applyFrames()
+        } completionHandler: { [weak self] in
+            // A newer relayout owns the backdrops now.
+            guard let self, generation == self.backdropGeneration else { return }
+            for pane in self.panes where !self.springs.isAnimating(pane.cell) {
+                pane.cellBackdrop.frame = NSRect(origin: .zero, size: pane.cell.frame.size)
+            }
         }
     }
 
@@ -983,11 +1019,34 @@ class GridViewController: NSViewController, TerminalHosting {
         slotPreview.hide(animated: false)
         liftShadow.isHidden = true
         shadowedCell = nil
+        let controller = removeLivePane(at: drag.index, focusing: drag.index)
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        return controller
+    }
 
-        let pane = panes[drag.index]
-        panes.remove(at: drag.index)
-        columns = GridLayout.removing(drag.index, from: columns)
-        focusedIndex = min(drag.index, panes.count - 1)
+    /// Takes `controller` out of this grid, live shell included, for another
+    /// grid to `adopt`. Nil if it isn't here or is the grid's only pane (move
+    /// the whole window instead).
+    func detachPane(_ controller: TerminalViewController) -> TerminalViewController? {
+        guard panes.count > 1, panes.contains(where: { $0.controller === controller }) else { return nil }
+        endPaneDrag(cancelled: true)
+        exitZoom()
+        // Indices may have shifted while the drag was put back.
+        guard let idx = panes.firstIndex(where: { $0.controller === controller }) else { return nil }
+        panes[idx].cell.isHidden = true
+        let focus = idx < focusedIndex ? focusedIndex - 1 : focusedIndex
+        let detached = removeLivePane(at: idx, focusing: focus)
+        focusFocusedPane()
+        return detached
+    }
+
+    /// Shared by `takeTornOffPane` and `detachPane`: drops pane `index` from
+    /// the grid without tearing its shell down and springs the rest together.
+    private func removeLivePane(at index: Int, focusing focus: Int) -> TerminalViewController {
+        let pane = panes[index]
+        panes.remove(at: index)
+        columns = GridLayout.removing(index, from: columns)
+        focusedIndex = min(max(focus, 0), panes.count - 1)
         applyChrome()
 
         pane.controller.onProcessExit = nil
@@ -1006,7 +1065,6 @@ class GridViewController: NSViewController, TerminalHosting {
             setTerminalSize(of: other, to: sizes[idx])
             springs.animate(other.cell, to: frames[idx], spring: .settle, apply: springApply(for: other))
         }
-        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         return pane.controller
     }
 

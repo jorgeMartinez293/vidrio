@@ -58,7 +58,7 @@ enum SubagentViewer {
             }
             // Only once the last lines are out; `lines` is empty when nothing new was read.
             if !finished, meta?["finished"] as? Bool == true, lines.isEmpty {
-                write("\n\u{1B}[2mfinished\u{1B}[0m\n\u{1B}]7771;done\u{07}")
+                write("\u{1B}]7771;done\u{07}")
                 finished = true
                 if let meta { status.apply(meta: meta) }
             }

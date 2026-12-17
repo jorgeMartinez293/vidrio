@@ -8,6 +8,22 @@ import CoreGraphics
 /// column is widened and the pane itself made taller within that column so
 /// it reads as "the big one".
 enum GridLayout {
+    /// Where a new pane's cell starts: `target`'s size, just past the window edge it
+    /// lands against. The dimension the pane takes the smaller share of is the one
+    /// it was split along (new column: horizontal, bottom of a column: vertical).
+    /// Y grows upward (the grid view isn't flipped).
+    static func offscreenStart(for target: CGRect, in bounds: CGRect) -> CGRect {
+        // Empty bounds (hidden or not yet laid out grid) would divide by zero.
+        guard bounds.width > 0, bounds.height > 0 else { return target }
+        var start = target
+        if target.width / bounds.width <= target.height / bounds.height {
+            start.origin.x = target.midX >= bounds.midX ? bounds.maxX : bounds.minX - target.width
+        } else {
+            start.origin.y = target.midY >= bounds.midY ? bounds.maxY : bounds.minY - target.height
+        }
+        return start
+    }
+
     struct Result {
         /// Pane frames, indexed the same as the input pane list, in
         /// `bounds`'s coordinate space (AppKit: origin bottom-left).
@@ -55,6 +71,37 @@ enum GridLayout {
             columns.append([index])
         } else {
             columns[column].append(index)
+        }
+        return columns
+    }
+
+    /// `columns` with subagent pane `index` placed beside pane `parent`. Only
+    /// side columns made up entirely of `parent`'s subagents (`isSibling`)
+    /// count. Order: a new column right of the parent; the right column while
+    /// it holds fewer than 3; a new column left of the parent; the left column
+    /// while it holds fewer than 3; then whichever is shorter, right on ties.
+    /// Falls back to `appending` if `parent` isn't placed.
+    static func appending(
+        _ index: Int, besideParent parent: Int, to columns: [[Int]], isSibling: (Int) -> Bool
+    ) -> [[Int]] {
+        guard let column = columns.firstIndex(where: { $0.contains(parent) }) else {
+            return appending(index, to: columns)
+        }
+        var columns = columns
+        func side(_ i: Int) -> Int? {
+            columns.indices.contains(i) && columns[i].allSatisfy(isSibling) ? i : nil
+        }
+        let right = side(column + 1), left = side(column - 1)
+        guard let r = right else {
+            columns.insert([index], at: column + 1)
+            return columns
+        }
+        if columns[r].count < 3 {
+            columns[r].append(index)
+        } else if let l = left {
+            columns[columns[l].count < columns[r].count ? l : r].append(index)
+        } else {
+            columns.insert([index], at: column)
         }
         return columns
     }

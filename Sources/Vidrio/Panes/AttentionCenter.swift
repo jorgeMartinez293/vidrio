@@ -39,16 +39,17 @@ final class AttentionCenter: NSObject {
 
     // MARK: - Unread
 
-    /// A program asked for attention. Ignored when the user is already looking at the pane.
+    /// A program asked for attention. Ignored when the user is already looking at the pane;
+    /// a subagent pane never asks: its parent reports for it.
     func notify(_ pane: TerminalViewController, message: TerminalMessage) {
-        guard !pane.isFrontmostPane else { return }
+        guard !pane.isFrontmostPane, !pane.isSubagent else { return }
         markUnread(pane)
         post(message, paneID: pane.paneID)
     }
 
     /// A terminal bell: marks the pane without a desktop notification.
     func ring(_ pane: TerminalViewController) {
-        guard !pane.isFrontmostPane else { return }
+        guard !pane.isFrontmostPane, !pane.isSubagent else { return }
         markUnread(pane)
     }
 
@@ -60,6 +61,8 @@ final class AttentionCenter: NSObject {
     }
 
     func markRead(_ pane: TerminalViewController) {
+        // The green "done" dot is an unread marker too: focusing the pane dismisses it.
+        if pane.agentState == .done { pane.agentState = nil }
         guard pane.hasUnreadActivity else { return }
         pane.hasUnreadActivity = false
         unread.removeAll { $0 == pane.paneID }

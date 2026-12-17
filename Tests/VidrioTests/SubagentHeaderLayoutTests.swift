@@ -3,13 +3,13 @@ import Foundation
 @testable import Vidrio
 
 struct SubagentHeaderLayoutTests {
-    private func layout(_ width: CGFloat, _ height: CGFloat, prompt: Int = 2) -> HeaderLayout {
-        HeaderLayout.compute(paneWidth: width, paneHeight: height, charWidth: 8, lineHeight: 16, promptWrappedLines: prompt)
+    private func layout(_ width: CGFloat, _ height: CGFloat) -> HeaderLayout {
+        HeaderLayout.compute(paneWidth: width, paneHeight: height, charWidth: 8, lineHeight: 16)
     }
 
     @Test func testRoomyPaneShowsEverything() {
         let l = layout(800, 600)
-        #expect(l == HeaderLayout(showSprite: true, spriteScale: 7, rightLines: 4, promptLines: 2))
+        #expect(l == HeaderLayout(showSprite: true, spriteScale: 6, rightLines: 4))
     }
 
     @Test func testNarrowPaneHidesSprite() {
@@ -17,26 +17,23 @@ struct SubagentHeaderLayoutTests {
         #expect(layout(800, 600).showSprite == true)
     }
 
-    @Test func testPromptCapsAtThreeLines() {
-        #expect(layout(800, 600, prompt: 7).promptLines == 3)
-        #expect(layout(800, 600, prompt: 0).promptLines == 0)
-    }
-
-    @Test func testShortPaneShrinksPromptThenLines() {
-        let short = layout(800, 160)
-        #expect(short.promptLines == 1)
-        #expect(short.height(lineHeight: 16) <= 80)
+    @Test func testShortPaneDropsLines() {
+        #expect(layout(800, 240).rightLines == 4)
         let tiny = layout(800, 100)
         #expect(tiny.rightLines == 2)
-        #expect(tiny.height(lineHeight: 16) <= 50)
+    }
+
+    @Test func testBottomGapIsTwoRows() {
+        let l = layout(800, 600)
+        #expect(l.height(lineHeight: 16) == CGFloat(100))
     }
 
     @Test func testZeroSizeDoesNotCrash() {
-        let l = layout(0, 0, prompt: 5)
+        let l = layout(0, 0)
         #expect(l.spriteScale >= 1)
         #expect(l.showSprite == false)
-        #expect(l.rightLines == 2 && l.promptLines == 0)
-        #expect(HeaderLayout.compute(paneWidth: 0, paneHeight: 0, charWidth: 0, lineHeight: 0, promptWrappedLines: 0).spriteScale >= 1)
+        #expect(l.rightLines == 2)
+        #expect(HeaderLayout.compute(paneWidth: 0, paneHeight: 0, charWidth: 0, lineHeight: 0).spriteScale >= 1)
     }
 
     @Test func testFormats() {

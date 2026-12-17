@@ -8,11 +8,15 @@ struct SubagentStatus: Codable, Equatable {
     var toolRunning = false
     var tools = 0
     var errors = 0
-    /// Context size of the last assistant message; summing turns would count it many times.
+    /// Context plus output of the last assistant message, the same `totalTokens` Claude Code
+    /// reports for the agent; summing turns would count the context many times.
     var tokens = 0
     var startedAt: Date?
     var finishedAt: Date?
     var work = ""
+    /// Raw model id and reasoning effort of the last assistant message.
+    var model = ""
+    var effort = ""
     /// Id of the last tool call, so only its result clears `toolRunning`.
     var runningID = ""
     /// Newest line timestamp, which becomes `finishedAt` once the meta says finished.
@@ -29,6 +33,20 @@ struct SubagentStatus: Codable, Equatable {
         return formatter
     }()
 
+    /// Harness-injected `<system-reminder>` blocks precede the real prompt; drop them.
+    static func withoutReminders(_ text: String) -> String {
+        text.replacingOccurrences(of: "(?s)<system-reminder>.*?</system-reminder>", with: "",
+                                  options: [.regularExpression]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// `claude-haiku-5-5` as "Haiku 5.5"; a trailing date stamp is dropped.
+    static func modelName(_ id: String) -> String {
+        let parts = id.split(separator: "-").filter { $0 != "claude" && ($0.first?.isLetter == true || $0.count < 3) }
+        guard let family = parts.first else { return id }
+        let version = parts.dropFirst().joined(separator: ".")
+        return family.capitalized + (version.isEmpty ? "" : " " + version)
+    }
+
     /// Unknown or malformed lines leave the status unchanged.
     mutating func apply(line: String) {
         guard let json = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
@@ -38,8 +56,13 @@ struct SubagentStatus: Codable, Equatable {
             if startedAt == nil { startedAt = date }
             lastSeenAt = date
         }
+        if json["type"] as? String == "assistant" {
+            if let id = message["model"] as? String, !id.hasPrefix("<") { model = id }
+            if let level = json["effort"] as? String { effort = TranscriptRenderer.sanitized(level) }
+        }
         switch (json["type"] as? String, message["content"]) {
         case ("user", let text as String):
+            let text = Self.withoutReminders(text)
             let head = text.count > Self.promptLimit ? text.prefix(Self.promptLimit) + "…" : text
             prompt = head.split(separator: "\n", omittingEmptySubsequences: false)
                 .map { TranscriptRenderer.sanitized(String($0)) }.joined(separator: "\n")
@@ -52,7 +75,7 @@ struct SubagentStatus: Codable, Equatable {
                 tools += 1
             }
             if let usage = message["usage"] as? [String: Any] {
-                tokens = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
+                tokens = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"]
                     .reduce(0) { $0 + (usage[$1] as? Int ?? 0) }
             }
         case ("user", let blocks as [[String: Any]]):

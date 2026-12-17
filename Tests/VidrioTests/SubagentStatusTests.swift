@@ -50,11 +50,11 @@ struct SubagentStatusTests {
         #expect(status.tools == 2)
     }
 
-    @Test func testTokensAreLastContext() {
+    @Test func testTokensAreLastContextPlusOutput() {
         var status = SubagentStatus()
         status.apply(line: usage(input: 2, creation: 10, read: 20, output: 5))
         status.apply(line: usage(input: 1, creation: 0, read: 40, output: 9))
-        #expect(status.tokens == 41)
+        #expect(status.tokens == 50)
     }
 
     @Test func testTimestamps() {
@@ -106,5 +106,25 @@ struct SubagentStatusTests {
         status.apply(line: toolUse("t1", "Bash", #"{"command":"ls"}"#))
         #expect(SubagentStatus.parse(oscPayload: status.oscPayload()) == status)
         #expect(SubagentStatus.parse(oscPayload: "%%%") == nil)
+    }
+}
+
+extension SubagentStatusTests {
+    @Test func testPromptDropsSystemReminders() {
+        var status = SubagentStatus()
+        let text = "<system-reminder>\\nnoise\\n</system-reminder>\\n\\nFind X"
+        status.apply(line: #"{"type":"user","message":{"content":"\#(text)"}}"#)
+        #expect(status.prompt == "Find X")
+    }
+}
+
+extension SubagentStatusTests {
+    @Test func testModelAndEffort() {
+        var status = SubagentStatus()
+        status.apply(line: #"{"type":"assistant","effort":"medium","message":{"model":"claude-haiku-5-5","content":[]}}"#)
+        #expect(status.model == "claude-haiku-5-5" && status.effort == "medium")
+        #expect(SubagentStatus.modelName("claude-haiku-5-5") == "Haiku 5.5")
+        #expect(SubagentStatus.modelName("claude-sonnet-4-5-20250929") == "Sonnet 4.5")
+        #expect(SubagentStatus.modelName("claude-opus-5-5") == "Opus 5.5")
     }
 }

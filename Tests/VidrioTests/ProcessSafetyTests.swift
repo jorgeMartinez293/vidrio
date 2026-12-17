@@ -142,3 +142,21 @@ struct ScrollbackTests {
         #expect(ScrollIndicatorView.thumbOriginY(position: 0.5, trackHeight: 100, thumbHeight: 20) == 40)
     }
 }
+
+@Suite struct ConfigMigrationTests {
+    @Test func movesGreeterConfigAndSpritesWithoutOverwriting() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let old = home.appendingPathComponent(".config/sereno")
+        let new = home.appendingPathComponent(".config/vidrio")
+        try fm.createDirectory(at: old.appendingPathComponent("sprites"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: new, withIntermediateDirectories: true)
+        try "old".write(to: old.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+        try "keep".write(to: new.appendingPathComponent("greeter.json"), atomically: true, encoding: .utf8)
+        LegacySerenoCleanup.migrateConfig(home: home)
+        #expect(try String(contentsOf: new.appendingPathComponent("greeter.json"), encoding: .utf8) == "keep")
+        #expect(fm.fileExists(atPath: new.appendingPathComponent("sprites").path))
+        #expect(!fm.fileExists(atPath: old.appendingPathComponent("sprites").path))
+    }
+}

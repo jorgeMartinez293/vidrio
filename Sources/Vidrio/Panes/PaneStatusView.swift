@@ -52,7 +52,7 @@ final class PaneStatusView: NSView {
         }
     }
 
-    private static func color(for state: AgentState?) -> NSColor {
+    static func color(for state: AgentState?) -> NSColor {
         switch state {
         case .working: return .systemBlue
         case .waiting: return .systemOrange
