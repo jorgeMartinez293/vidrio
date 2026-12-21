@@ -401,7 +401,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         }
     }
 
-    /// OSC any tool can use to set the pane's status dot: `working`, `waiting`, `done`,
+    /// OSC any tool can use to set the pane's agent state: `working`, `waiting`, `done`,
     /// `error`, or `ended` to clear it.
     private static let agentStateOSCCode = 7771
 

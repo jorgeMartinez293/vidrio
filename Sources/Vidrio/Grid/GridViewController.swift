@@ -36,7 +36,7 @@ class GridViewController: NSViewController, TerminalHosting {
         /// at its final size and this is what shows around it instead of a
         /// bare gap.
         let cellBackdrop: BackdropView
-        /// Unread ring and agent status dot, above the terminal.
+        /// Unread ring, above the terminal.
         let statusView: PaneStatusView
         var isClosing = false
     }
@@ -219,14 +219,10 @@ class GridViewController: NSViewController, TerminalHosting {
         cell.addSubview(cellBackdrop)
 
         let statusView = PaneStatusView()
-        statusView.update(
-            unread: controller.hasUnreadActivity, agentState: controller.agentState, ringColor: controller.ringColor
-        )
+        statusView.update(unread: controller.hasUnreadActivity, ringColor: controller.ringColor)
         controller.onStatusChange = { [weak statusView, weak controller] in
             guard let controller else { return }
-            statusView?.update(
-                unread: controller.hasUnreadActivity, agentState: controller.agentState, ringColor: controller.ringColor
-            )
+            statusView?.update(unread: controller.hasUnreadActivity, ringColor: controller.ringColor)
         }
 
         panes.append(Pane(controller: controller, cell: cell, cellBackdrop: cellBackdrop, statusView: statusView))

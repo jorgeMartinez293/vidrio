@@ -61,7 +61,7 @@ final class AttentionCenter: NSObject {
     }
 
     func markRead(_ pane: TerminalViewController) {
-        // The green "done" dot is an unread marker too: focusing the pane dismisses it.
+        // A "done" state is an unread marker too: focusing the pane dismisses it.
         if pane.agentState == .done { pane.agentState = nil }
         guard pane.hasUnreadActivity else { return }
         pane.hasUnreadActivity = false
