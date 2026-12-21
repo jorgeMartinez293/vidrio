@@ -101,6 +101,10 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     var onStatusChange: (() -> Void)?
     var hasUnreadActivity = false { didSet { onStatusChange?() } }
     var agentState: AgentState?
+    /// Foreground process group of the terminal when the agent last reported a finished
+    /// turn. Unlike `agentState`, focusing the pane doesn't clear it, so closing can still
+    /// tell an idle agent from one mid-turn.
+    private var idleAgentProcessGroup: pid_t?
     private var linkHighlight: LinkHighlightView?
     private var paneTitle: String?
     private var eventProxy: TerminalEventProxy?
@@ -291,16 +295,25 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         guard foreground > 0, foreground != process.shellPid else { return nil }
         var buffer = [CChar](repeating: 0, count: 256)
         guard proc_name(foreground, &buffer, UInt32(buffer.count)) > 0 else { return "A program" }
-        let name = String(cString: buffer)
-        // Claude Code known to be finished or errored loses nothing. An unknown state (hooks not
-        // installed, stale report) may be mid-turn, so it still asks.
-        // The native installer runs ~/.local/share/claude/versions/<version>, so proc_name is the version.
-        // shortcut: matches that install path; an npm install (process "node") falls back to asking.
-        var path = [CChar](repeating: 0, count: 4096)
-        let isClaude = proc_pidpath(foreground, &path, UInt32(path.count)) > 0
-            && String(cString: path).contains("/claude/versions/")
-        if isClaude, agentState == .done || agentState == .error { return nil }
-        return name
+        // An agent (Claude Code, OpenCode, any OSC 7771 reporter) known to be between turns
+        // loses nothing. Matching the foreground group makes sure the report came from the
+        // program that is running now, not one that exited without saying so.
+        if idleAgentProcessGroup == foreground { return nil }
+        return String(cString: buffer)
+    }
+
+    /// Records an agent state report for the close confirmation. `ended` counts as idle too:
+    /// OpenCode sends it for an interrupted turn and Claude Code on `/clear`, and both stay
+    /// at their prompt. When Claude Code exits instead, its process group is gone and never
+    /// matches the foreground again.
+    func noteAgentReport(_ state: AgentState?) {
+        switch state {
+        case .done, .error, nil:
+            let group = terminalView?.process.running == true ? tcgetpgrp(terminalView.process.childfd) : 0
+            idleAgentProcessGroup = group > 0 ? group : nil
+        case .working, .waiting:
+            idleAgentProcessGroup = nil
+        }
     }
 
     var busyProcessNames: [String] { busyProcessName.map { [$0] } ?? [] }

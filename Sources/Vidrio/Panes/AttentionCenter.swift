@@ -103,6 +103,7 @@ final class AttentionCenter: NSObject {
 
     func apply(_ report: AgentStateReport, to pane: TerminalViewController) {
         let previous = pane.agentState
+        pane.noteAgentReport(report.state)
         pane.agentState = report.state
         guard report.state != previous else { return }
         switch report.state {
