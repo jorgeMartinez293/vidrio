@@ -3,11 +3,9 @@ import Foundation
 /// Injects vidrio's prompt-color tinting into zsh without touching the user's `.zshrc`.
 /// A plain inherited `PROMPT` env var isn't enough: a shell framework (oh-my-zsh, a theme,
 /// starship, ...) sourced from `.zshrc` typically assigns `PROMPT` itself, clobbering
-/// whatever the shell inherited. sereno's old approach worked around this by appending its
-/// prompt function at the very end of `.zshrc`, guaranteeing it ran last — but that meant
-/// editing the user's dotfile.
+/// whatever the shell inherited.
 ///
-/// This does the same "run last" trick without touching it, using zsh's own `ZDOTDIR`
+/// So vidrio's prompt must run last, without editing `.zshrc`, using zsh's own `ZDOTDIR`
 /// mechanism: point zsh at a small shim rc pair that sources the user's real dotfiles, then
 /// sets `PROMPT` from `$VIDRIO_PROMPT` as the final step.
 enum ZshPromptShim {

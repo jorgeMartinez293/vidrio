@@ -34,7 +34,7 @@ struct SimpleGreeterView: View {
     /// still instead of re-rolling on every redraw.
     @State private var randomSample: Sprite?
 
-    /// What's currently on disk (config.json), so we can tell whether the live
+    /// What's currently on disk (greeter.json), so we can tell whether the live
     /// selection still matches it — drives the Guardar button's enabled state.
     @State private var savedSelectedFilename: String?
     @State private var savedDisplayMode: DisplayMode = .auto
@@ -381,7 +381,7 @@ struct SimpleGreeterView: View {
         }
     }
 
-    /// Save button: writes the selection to config.json. Already-open vidrio
+    /// Save button: writes the selection to greeter.json. Already-open vidrio
     /// windows watch that file (AppDelegate's ConfigWatcher) and pick the
     /// change up on their own within about half a second.
     private func persist() {

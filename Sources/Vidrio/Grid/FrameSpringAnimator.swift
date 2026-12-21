@@ -95,12 +95,6 @@ final class FrameSpringAnimator: NSObject {
         startTicking()
     }
 
-    /// Drops `view`'s spring where it is, without applying its target.
-    func stop(_ view: NSView) {
-        states[ObjectIdentifier(view)] = nil
-        if states.isEmpty { stopTicking() }
-    }
-
     // MARK: - Ticking
 
     private func startTicking() {

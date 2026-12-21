@@ -20,20 +20,11 @@ class SpriteManager: ObservableObject {
             .appendingPathComponent(".config/vidrio/sprites")
     }()
 
-    /// Sprites left behind by an old pokefetch install; read-only fallback until
-    /// migrated (mirrors sereno's own install.sh migration).
-    static let legacySpritesDir: URL = {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config/fastfetch/pokemons")
-    }()
-
     init() { reload() }
 
     func reload() {
-        let fm = FileManager.default
-        let dir = fm.fileExists(atPath: Self.spritesDir.path) ? Self.spritesDir : Self.legacySpritesDir
-        guard let files = try? fm.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: nil
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: Self.spritesDir, includingPropertiesForKeys: nil
         ) else { return }
 
         let valid = Set(["gif", "png", "jpg", "jpeg", "webp"])

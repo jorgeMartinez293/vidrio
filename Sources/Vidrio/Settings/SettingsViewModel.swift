@@ -95,9 +95,7 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func reset() {
-        // Assigning settings triggers didSet, which writes through to the store
-        // exactly once. (Avoids the double UserDefaults write of also calling
-        // store.resetToDefaults() here.)
+        // Assigning settings triggers didSet, which writes through to the store.
         settings = .defaults
     }
 

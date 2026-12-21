@@ -97,10 +97,10 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     let paneID = UUID().uuidString
     /// Directory the shell starts in. Nil means the home directory.
     var initialDirectory: String?
-    /// Called when the unread mark, agent state or ring color changes.
+    /// Called when the unread mark or ring color changes.
     var onStatusChange: (() -> Void)?
     var hasUnreadActivity = false { didSet { onStatusChange?() } }
-    var agentState: AgentState? { didSet { onStatusChange?() } }
+    var agentState: AgentState?
     private var linkHighlight: LinkHighlightView?
     private var paneTitle: String?
     private var eventProxy: TerminalEventProxy?
@@ -235,7 +235,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
                 execName: ShellLaunch.loginArgv0(forShell: shellExecutable),
                 currentDirectory: startingDirectory
             )
-            refreshSerenoGreeter()
+            refreshGreeter()
         }
     }
 
@@ -855,20 +855,18 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
         let homeDir = FileManager.default.homeDirectoryForCurrentUser.path
         FileManager.default.changeCurrentDirectoryPath(homeDir)
 
-        // Matches sereno's old sereno_prompt(): a colored bullet + colored cwd, set once per
-        // shell (not re-evaluated per directory change, same as before). VIDRIO_PROMPT is
+        // A colored bullet + colored cwd, set once per shell (not re-evaluated per directory
+        // change). VIDRIO_PROMPT is
         // applied by ZshPromptShim as the last step of shell startup, after the user's own
         // .zshrc (and any theme/framework it loads) has already set PROMPT itself.
         greeterConfig = GreeterConfigStore.load()
         greeterSprite = Self.resolveGreeterSprite(config: greeterConfig)
-        // Started from inside another vidrio pane, these would carry that pane's colors.
-        env["SERENO_COLOR"] = nil
+        // Started from inside another vidrio pane, this would carry that pane's colors.
         env["VIDRIO_PROMPT"] = nil
         if let spriteURL = greeterSprite {
             let color = ColorExtractor.resolvedColor(for: spriteURL, overrideHex: greeterConfig.bulletColorHex)
             greeterAccent = color
             let hex = String(format: "#%02X%02X%02X", color.red, color.green, color.blue)
-            env["SERENO_COLOR"] = hex
             env["VIDRIO_PROMPT"] = "%F{\(hex)}●%f %F{\(hex)}%/%f %F{15}"
         }
         if shellExecutable.hasSuffix("zsh"),
@@ -899,14 +897,13 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
 
     /// Renders and feeds the sprite+sysinfo greeting straight into this window's buffer via
     /// `feed(byteArray:)` — terminal *output*, parsed by the emulator, not shell input. No
-    /// shell function, no subprocess, no `.zshrc` cooperation needed (contrast the old sereno
-    /// integration, which sent `sereno_greet\r` as if typed). Called once, right after the
+    /// shell function, no subprocess, no `.zshrc` cooperation needed. Called once, right after the
     /// shell process starts — deliberately NOT re-called when the Greeter panel saves a new
     /// sprite, so an already-open session isn't interrupted mid-use.
     /// Skipped for a window running a one-off script (no interactive shell) or sitting in the
     /// alternate screen buffer (vim, htop, claude, ...) where injected text would land in the
     /// TUI instead of at a shell prompt.
-    func refreshSerenoGreeter() {
+    func refreshGreeter() {
         guard !isClosing, processStarted, scriptPath == nil,
               terminalView.terminal.isCurrentBufferAlternate == false else { return }
         guard let spriteURL = greeterSprite else { return }
@@ -924,7 +921,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     private static let greetAckByte: UInt8 = 0x06
 
     private func handleGreetRequest() {
-        refreshSerenoGreeter()
+        refreshGreeter()
         // Ack even when the greeting was skipped (alternate screen, no sprite) so the
         // shell never has to sit out its timeout.
         guard !isClosing, processStarted else { return }
@@ -932,7 +929,7 @@ class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate
     }
 
     /// The sprite the greeter should show right now: the fixed selection from
-    /// `~/.config/vidrio/greeter.json`, or a random one — same default as sereno's greet.sh.
+    /// `~/.config/vidrio/greeter.json`, or a random one.
     private static func resolveGreeterSprite(config: GreeterConfig) -> URL? {
         if let filename = config.selectedSprite {
             let url = SpriteManager.spritesDir.appendingPathComponent(filename)

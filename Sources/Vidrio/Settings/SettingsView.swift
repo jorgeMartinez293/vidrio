@@ -84,7 +84,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Show agent status on panes", isOn: viewModel.agentHooksEnabled)
+                Toggle("Track agent status", isOn: viewModel.agentHooksEnabled)
                 if let error = viewModel.hooksError {
                     Text(error).font(.caption).foregroundColor(.red)
                 }

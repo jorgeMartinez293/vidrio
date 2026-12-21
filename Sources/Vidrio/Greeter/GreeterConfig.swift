@@ -21,8 +21,7 @@ enum DisplayMode: String, Codable, CaseIterable {
     }
 }
 
-/// File format unchanged from sereno's `ConfigManager`/`SerenoConfig` so an
-/// old `~/.config/sereno/config.json` is moved to `~/.config/vidrio/greeter.json` at launch.
+/// Stored in `~/.config/vidrio/greeter.json`, which vaho's themes also read and write.
 struct GreeterConfig: Codable {
     var selectedSprite: String?
     var displayMode: DisplayMode
@@ -33,7 +32,6 @@ struct GreeterConfig: Codable {
 
     enum CodingKeys: String, CodingKey {
         case selectedSprite = "selected_sprite"
-        case legacySelectedSprite = "selected_pokemon"
         case displayMode = "display_mode"
         case enabledFields = "enabled_fields"
         case bulletColorHex = "bullet_color"
@@ -49,7 +47,6 @@ struct GreeterConfig: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.selectedSprite = try c.decodeIfPresent(String.self, forKey: .selectedSprite)
-            ?? c.decodeIfPresent(String.self, forKey: .legacySelectedSprite)
         self.displayMode = try c.decodeIfPresent(DisplayMode.self, forKey: .displayMode) ?? .auto
         // Decode as raw strings rather than [InfoField] directly: an unrecognized
         // field name (e.g. saved by a newer vidrio) must not fail the whole decode.
@@ -72,21 +69,13 @@ struct GreeterConfig: Codable {
 
 enum GreeterConfigStore {
     static let configURL: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".config/sereno/config.json")
-
-    /// Config left behind by an old pokefetch install; read-only fallback
-    /// until it gets migrated by a save from the Greeter panel.
-    static let legacyConfigURL: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".config/fastfetch/pokefetch_config.json")
+        .appendingPathComponent(".config/vidrio/greeter.json")
 
     static func load() -> GreeterConfig {
-        for url in [configURL, legacyConfigURL] {
-            if let data = try? Data(contentsOf: url),
-               let cfg = try? JSONDecoder().decode(GreeterConfig.self, from: data) {
-                return cfg
-            }
-        }
-        return GreeterConfig()
+        guard let data = try? Data(contentsOf: configURL),
+              let cfg = try? JSONDecoder().decode(GreeterConfig.self, from: data)
+        else { return GreeterConfig() }
+        return cfg
     }
 
     static func save(_ config: GreeterConfig) throws {

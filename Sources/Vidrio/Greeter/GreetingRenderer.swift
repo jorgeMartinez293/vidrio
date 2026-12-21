@@ -1,9 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Builds the greeting sereno used to print via `fastfetch --logo-type iterm`
-/// (an OSC 1337 inline image + a column of system-info lines) as a plain byte
-/// buffer, natively, with no fastfetch/ImageMagick/Pillow subprocess involved.
+/// Builds the greeting (an OSC 1337 inline image + a column of system-info lines)
+/// as a plain byte buffer, natively, with no subprocess involved.
 /// Feed the result into a terminal with `feed(byteArray:)` — it's terminal
 /// *output*, not shell input, so it needs no `.zshrc` cooperation.
 enum GreetingRenderer {

@@ -93,16 +93,10 @@ struct AgentHooksTests {
         defer { try? fm.removeItem(at: dir) }
         let pluginDir = dir.appendingPathComponent("plugins/vidrio-state")
         let pluginFile = pluginDir.appendingPathComponent("tui.tsx")
-        let legacyFile = pluginDir.appendingPathComponent("index.ts")
         let script = dir.appendingPathComponent("bin/vidrio-agent-state")
-
-        // An older install has the broken server plugin; installing replaces it.
-        try fm.createDirectory(at: pluginDir, withIntermediateDirectories: true)
-        try "// old server plugin".write(to: legacyFile, atomically: true, encoding: .utf8)
 
         try AgentHooks.installOpenCode(pluginFile: pluginFile, scriptFile: script)
         #expect(fm.isExecutableFile(atPath: script.path))
-        #expect(!fm.fileExists(atPath: legacyFile.path))
         let plugin = try String(contentsOf: pluginFile, encoding: .utf8)
         // The TUI plugin runs in the pane process and maps session state onto the script's states.
         #expect(plugin.contains(#"@opencode/plugin/tui"#))

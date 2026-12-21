@@ -30,17 +30,6 @@ final class PaneStatusView: NSView {
         ring.borderColor = ringColor.withAlphaComponent(0.9).cgColor
     }
 
-    /// Shared with the workspace palette's per-pane status dots.
-    static func color(for state: AgentState?) -> NSColor {
-        switch state {
-        case .working: return .systemBlue
-        case .waiting: return .systemOrange
-        case .done: return .systemGreen
-        case .error: return .systemRed
-        case nil: return .clear
-        }
-    }
-
     override func layout() {
         super.layout()
         CATransaction.begin()

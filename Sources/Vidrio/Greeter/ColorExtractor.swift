@@ -2,8 +2,7 @@ import SwiftUI
 import AppKit
 
 /// Dominant pastel color of an image, ignoring dark/transparent pixels.
-/// Ported from sereno's get_color.py (Python + Pillow) — same dark threshold
-/// (40) and pastel factor (0.4) — dropping the Python/Pillow dependency.
+/// Dark threshold 40, pastel factor 0.4.
 struct SpriteColor: Equatable {
     let red: UInt8
     let green: UInt8
@@ -11,7 +10,7 @@ struct SpriteColor: Equatable {
 
     var color: Color { Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255) }
 
-    /// `#RRGGBB`, used to persist a user-chosen override in config.json.
+    /// `#RRGGBB`, used to persist a user-chosen override in greeter.json.
     var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
 
     init(red: UInt8, green: UInt8, blue: UInt8) {
@@ -28,7 +27,7 @@ struct SpriteColor: Equatable {
     }
 
     /// `ESC[38;2;R;G;Bm` truecolor SGR sequence, used by GreetingRenderer to
-    /// tint the info-line bullets — replaces fastfetch's `--color-keys <hex>`.
+    /// tint the info-line bullets.
     var ansiForeground: [UInt8] {
         Array("\u{1B}[38;2;\(red);\(green);\(blue)m".utf8)
     }

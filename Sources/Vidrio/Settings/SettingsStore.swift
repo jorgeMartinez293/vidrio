@@ -10,10 +10,6 @@ import Foundation
 final class SettingsStore {
     static let shared = SettingsStore()
 
-    /// UserDefaults key used when the app was named LiquidTerminal. Read once to
-    /// migrate old installs, never written again.
-    static let legacyStorageKey = "com.jorge.LiquidTerminal.settings"
-
     nonisolated static let defaultFileURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/vidrio/settings.json")
 
@@ -22,17 +18,11 @@ final class SettingsStore {
     /// Current settings. Mutate then call `save()` to persist.
     var current: TerminalSettings
 
-    init(fileURL: URL = SettingsStore.defaultFileURL, legacyDefaults: UserDefaults? = .standard) {
+    init(fileURL: URL = SettingsStore.defaultFileURL) {
         self.fileURL = fileURL
         if let data = try? Data(contentsOf: fileURL),
            let decoded = try? JSONDecoder().decode(TerminalSettings.self, from: data) {
             self.current = decoded
-        } else if let data = legacyDefaults?.data(forKey: Self.legacyStorageKey),
-                  let decoded = try? JSONDecoder().decode(TerminalSettings.self, from: data) {
-            // Old LiquidTerminal install: adopt its settings and write them to the
-            // new location so the migration only happens once.
-            self.current = decoded
-            save()
         } else {
             self.current = .defaults
             // Persist immediately, even with untouched defaults: vaho's themes mode
@@ -61,10 +51,5 @@ final class SettingsStore {
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
         try? data.write(to: fileURL)
-    }
-
-    func resetToDefaults() {
-        current = .defaults
-        save()
     }
 }

@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Sheet that lets the user pick which system-info lines show next to the
-/// sprite, and reorder the ones they keep. Mirrors `PackStoreView`'s layout
-/// but edits `enabledFields` live, the same way the sprite grid edits
-/// `selectedSprite` — nothing is written to disk until "Guardar" is pressed.
+/// sprite, and reorder the ones they keep. Edits `enabledFields` live, the
+/// same way the sprite grid edits `selectedSprite` — nothing is written to
+/// disk until "Guardar" is pressed.
 struct InfoFieldsPickerView: View {
     @Binding var enabledFields: [InfoField]
     let accentColor: Color

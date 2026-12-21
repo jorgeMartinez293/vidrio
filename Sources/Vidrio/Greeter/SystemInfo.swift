@@ -94,11 +94,8 @@ enum InfoField: String, Codable, CaseIterable, Identifiable {
     ]
 }
 
-/// Native replacement for the fastfetch modules sereno used
-/// (os/kernel/shell/terminal/theme/display/uptime/cpu/memory/disk in
-/// sereno/fastfetch.jsonc), plus a few extra fields the user can opt into.
-/// vidrio already knows its own shell and identity, so those two are cheaper
-/// here than they were for fastfetch.
+/// Native system info for the greeter (os/kernel/shell/terminal/theme/display/uptime/
+/// cpu/memory/disk by default), plus a few extra fields the user can opt into.
 enum SystemInfo {
     struct Line {
         let key: String
@@ -210,7 +207,7 @@ enum SystemInfo {
     }
 
     /// Model identifier (e.g. "Mac15,7") — the marketing name isn't exposed
-    /// by any local API, so this stays a raw identifier like fastfetch's own.
+    /// by any local API, so this stays a raw identifier.
     private static func hostModel() -> String {
         sysctlString("hw.model") ?? "unknown"
     }
@@ -291,7 +288,7 @@ enum SystemInfo {
         return value
     }
 
-    /// Replaces sereno's `pmset -g batt` shell-out for auto display mode.
+    /// Whether the Mac runs on battery, for the auto display mode.
     static func isOnBattery() -> Bool {
         guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef]

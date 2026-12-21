@@ -28,8 +28,8 @@ enum AgentHooks {
 
     private static let marker = "vidrio-agent-state"
     /// OpenCode has no hook system: the plugin installed by `installOpenCode` calls this
-    /// same script with `working` (session running), `waiting` (permission asked) and
-    /// `done` (session idle).
+    /// same script with `working` (session running), `waiting` (permission asked), `done`
+    /// or `error` (turn finished), and `ended` (turn interrupted, or a session opened idle).
     private static let events: [(event: String, state: String)] = [
         ("UserPromptSubmit", "working"),
         ("PreToolUse", "working"),
@@ -119,11 +119,15 @@ enum AgentHooks {
 
     static func install(settingsFile: URL = claudeSettingsFile, scriptFile: URL = scriptFile) throws {
         let settings = try readSettings(at: settingsFile)
-        let fm = FileManager.default
-        try fm.createDirectory(at: scriptFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try script.write(to: scriptFile, atomically: true, encoding: .utf8)
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptFile.path)
+        try writeScript(to: scriptFile)
         try write(merged(settings, scriptPath: scriptFile.path), to: settingsFile)
+    }
+
+    private static func writeScript(to file: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try script.write(to: file, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
     }
 
     static func uninstall(settingsFile: URL = claudeSettingsFile) throws {
@@ -138,9 +142,6 @@ enum AgentHooks {
     /// of whichever pane started it, so reports would target the wrong pane (or none).
     static let openCodePluginDirectory = home.appendingPathComponent(".config/opencode/plugins/vidrio-state")
     static let openCodePluginFile = openCodePluginDirectory.appendingPathComponent("tui.tsx")
-    /// Older Vidrio versions installed a server plugin here. It registered hook names that
-    /// OpenCode never fires, and couldn't know the session's pane anyway.
-    private static let legacyOpenCodePluginFile = openCodePluginDirectory.appendingPathComponent("index.ts")
 
     static let openCodePlugin = """
     // Installed by Vidrio. Reports the state of the OpenCode session shown in this pane to
@@ -195,8 +196,9 @@ enum AgentHooks {
               const first = initial
               initial = false
               last = next
-              // Opening a session that already finished is not a new completion.
-              if (first && (next === "done" || next === "error" || next === "ended")) return
+              // Opening a session that already finished is not a new completion: report it as
+              // "ended", which marks the session idle without notifying.
+              if (first && (next === "done" || next === "error")) next = "ended"
               report(next)
             })
             return null
@@ -207,18 +209,11 @@ enum AgentHooks {
     """
 
     static func installOpenCode(pluginFile: URL = openCodePluginFile, scriptFile: URL = scriptFile) throws {
-        let fm = FileManager.default
-        let directory = pluginFile.deletingLastPathComponent()
-        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: pluginFile.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
         try openCodePlugin.write(to: pluginFile, atomically: true, encoding: .utf8)
-        // Drop the server plugin installed by earlier versions so OpenCode doesn't load
-        // both (the old one reports the background server's stale pane ID).
-        if pluginFile.lastPathComponent != legacyOpenCodePluginFile.lastPathComponent {
-            try? fm.removeItem(at: directory.appendingPathComponent(legacyOpenCodePluginFile.lastPathComponent))
-        }
-        try fm.createDirectory(at: scriptFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try script.write(to: scriptFile, atomically: true, encoding: .utf8)
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptFile.path)
+        try writeScript(to: scriptFile)
     }
 
     static func uninstallOpenCode(pluginFile: URL = openCodePluginFile) throws {
@@ -226,9 +221,7 @@ enum AgentHooks {
     }
 
     static var isOpenCodeInstalled: Bool {
-        let fm = FileManager.default
-        return fm.fileExists(atPath: openCodePluginFile.path)
-            || fm.fileExists(atPath: legacyOpenCodePluginFile.path)
+        FileManager.default.fileExists(atPath: openCodePluginFile.path)
     }
 
     /// Writes through a symlink, keeps permissions, and leaves a backup of the previous file.

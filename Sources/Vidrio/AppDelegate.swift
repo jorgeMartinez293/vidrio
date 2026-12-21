@@ -21,10 +21,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var palette = CommandPaletteController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        print("Application did finish launching")
-
         setupMenu()
-        removeLegacySerenoShellIntegration()
         AttentionCenter.shared.start()
         // Reports from panes of a previous run can't match any pane now.
         try? FileManager.default.removeItem(at: AgentHooks.stateDirectory)
@@ -40,21 +37,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    /// Idempotent: no-ops once the block is gone.
-    private func removeLegacySerenoShellIntegration() {
-        LegacySerenoCleanup.migrateConfig()
-        LegacySerenoCleanup.run(
-            on: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zshrc")
-        )
-    }
-
-    /// The settings toggle installs the Claude hooks and the OpenCode plugin together, but
-    /// only fires on a change — and the toggle already reads as ON for users who had the
-    /// Claude hooks before OpenCode support existed, so they would never get the plugin.
-    /// Repair at launch instead: when either integration is present, refresh the shared
-    /// hook script and any stale plugin copy (older versions predate each other), but never
-    /// install an integration the user doesn't have. When neither is present, the feature
-    /// was turned off — leave it alone.
+    /// The settings toggle only writes the hook script and the OpenCode plugin when it
+    /// changes, so an update that edits either would leave stale copies behind. At launch,
+    /// refresh whichever integration is present, but never install one the user doesn't
+    /// have. When neither is present, the feature was turned off — leave it alone.
     private func repairAgentHooks() {
         let claudeInstalled = (try? AgentHooks.isInstalled(
             in: AgentHooks.readSettings(at: AgentHooks.claudeSettingsFile)
@@ -301,7 +287,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private static func statusDots(of panes: [TerminalViewController]) -> [NSColor] {
         let states = Set(panes.compactMap { $0.agentState ?? ($0.hasUnreadActivity ? .done : nil) })
         return [AgentState.waiting, .error, .done, .working]
-            .filter(states.contains).map { PaneStatusView.color(for: $0) }
+            .filter(states.contains).map(color(for:))
+    }
+
+    private static func color(for state: AgentState) -> NSColor {
+        switch state {
+        case .working: return .systemBlue
+        case .waiting: return .systemOrange
+        case .done: return .systemGreen
+        case .error: return .systemRed
+        }
     }
 
     private func workspaceItems(ports: [pid_t: [Int]]) -> [PaletteItem] {

@@ -2,7 +2,7 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Prepares a sprite file for the OSC 1337 payload, replacing sereno's ImageMagick step.
+/// Prepares a sprite file for the OSC 1337 payload.
 /// No upscaling: SwiftTerm draws inline images with nearest-neighbor sampling whenever it
 /// enlarges them, so pixel art stays crisp at any size straight from the native file, and
 /// larger images still get smooth filtering when shrunk.
