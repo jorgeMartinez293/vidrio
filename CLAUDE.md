@@ -7,14 +7,13 @@ Native macOS terminal (Swift 6.1, AppKit, SwiftPM) that tiles panes into a grid.
 ```sh
 make run      # build and launch
 make test     # run the test suite (Swift Testing)
-make bundle   # universal signed .app
-make dmg      # package a .dmg
+make install  # build, sign and copy to /Applications
 swift build   # quick compile check
 ```
 
 - Clone with `--recurse-submodules`; `Vendor/SwiftTerm` is a fork used as a local package.
 - `Package.swift` points the test target at the Command Line Tools Testing framework via `unsafeFlags`. Remove or adjust them on a machine with Xcode.
-- Sparkle.framework is embedded by the Makefile, not by `swift build`.
+- `make install` replaces `/Applications/vidrio.app` with a build of the checkout; `make update` pulls first. There is no auto-updater and no release pipeline.
 
 ## Layout
 

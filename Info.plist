@@ -43,14 +43,8 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>vidrio — vaho family</string>
+	<string>vidrio</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Programs run in vidrio may use the microphone.</string>
-	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>https://jorgeMartinez293.github.io/vidrio-releases/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>D6HP6cHyAIGdVl0KspJbyy6+KtTqfG8F3Rs6/pkRTnY=</string>
 </dict>
 </plist>

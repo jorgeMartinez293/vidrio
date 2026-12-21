@@ -1,13 +1,7 @@
 import Cocoa
-import Sparkle
 
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    /// Sparkle auto-updates: checks the appcast on the vidrio-releases repo's gh-pages.
-    private let updaterController = SPUStandardUpdaterController(startingUpdater: true,
-                                                                 updaterDelegate: nil,
-                                                                 userDriverDelegate: nil)
-
     // Keep strong references to windows to prevent deallocation
     var windows: Set<NSWindow> = []
     // Monotonically increasing counter for window cascade offset
@@ -156,11 +150,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(item(.settings))
         appMenu.addItem(NSMenuItem(title: "Greeter…", action: #selector(openGreeter(_:)), keyEquivalent: ""))
-        let updateItem = NSMenuItem(title: "Check for Updates…",
-                                    action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
-                                    keyEquivalent: "")
-        updateItem.target = updaterController
-        appMenu.addItem(updateItem)
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(NSMenuItem(title: "Quit vidrio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appMenuItem.submenu = appMenu

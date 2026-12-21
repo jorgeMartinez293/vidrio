@@ -85,32 +85,32 @@ Turn on *Match colors to greeter sprite* in Settings to give each pane a palette
 ## Requirements
 
 - macOS 13 or later
-- Apple Silicon or Intel (universal build)
+- The Swift toolchain (Xcode or the Command Line Tools)
 
 ## Installation
 
-Download the latest release, drag the app to `/Applications`, and open it. The app updates itself through Sparkle.
-
-### Build from source
-
-You need the Swift toolchain (Xcode or the Command Line Tools).
+vidrio is built from source. There are no binary releases from this repository and the app does not update itself.
 
 ```sh
-git clone --recurse-submodules git@github.com:jorgeMartinez293/vidrio.git
+git clone --recurse-submodules https://github.com/jorgeMartinez293/vidrio.git
 cd vidrio
-
-make run      # build and launch
-make test     # run the test suite
-make bundle   # build a universal, signed .app bundle
-make dmg      # package a .dmg
+make install   # build, sign and copy vidrio.app to /Applications
 ```
 
 If you already cloned without submodules, run `git submodule update --init`.
 
+To update, quit vidrio and run `make update` from the checkout.
+
+## Development
+
+```sh
+make run      # build and launch
+make test     # run the test suite
+```
+
 ## Built with
 
 - [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for terminal emulation (via a fork in `Vendor/SwiftTerm`)
-- [Sparkle](https://sparkle-project.org) for auto-updates
 
 ## License
 

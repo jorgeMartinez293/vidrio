@@ -10,16 +10,12 @@ let package = Package(
     ],
     dependencies: [
          .package(path: "Vendor/SwiftTerm"),
-         // Sparkle: in-app auto-updates. The Makefile embeds Sparkle.framework
-         // into the .app bundle (swift build alone doesn't).
-         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
     ],
     targets: [
         .executableTarget(
             name: "Vidrio",
             dependencies: [
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
-                .product(name: "Sparkle", package: "Sparkle"),
             ]
         ),
         // NOTE: This machine has Command Line Tools only (no Xcode), so the

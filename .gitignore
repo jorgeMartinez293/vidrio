@@ -10,7 +10,6 @@ DerivedData/
 LiquidTerminal.app/
 app.log
 
-# Build outputs. dist/ must stay on disk: release.sh needs past zips to compute deltas.
-/dist/
+# Build outputs
 /vidrio.app/
 .Rhistory
