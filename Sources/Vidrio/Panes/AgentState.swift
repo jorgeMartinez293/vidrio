@@ -23,8 +23,6 @@ struct AgentStateReport: Equatable {
 enum AgentHooks {
     private static let home = FileManager.default.homeDirectoryForCurrentUser
     static let stateDirectory = home.appendingPathComponent(".config/vidrio/agent-state")
-    /// Raw `SubagentStart`/`SubagentStop` hook input, one file per event.
-    static let subagentDirectory = stateDirectory.appendingPathComponent("subagents")
     static let scriptFile = home.appendingPathComponent(".config/vidrio/bin/vidrio-agent-state")
     static let claudeSettingsFile = home.appendingPathComponent(".claude/settings.json")
 
@@ -39,8 +37,6 @@ enum AgentHooks {
         ("Notification", "waiting"),
         ("Stop", "done"),
         ("SessionEnd", "ended"),
-        ("SubagentStart", "subagent-start"),
-        ("SubagentStop", "subagent-stop"),
     ]
 
     enum HookError: LocalizedError {
@@ -56,19 +52,12 @@ enum AgentHooks {
     static let script = """
     #!/bin/sh
     # Reports agent state to the vidrio pane it runs in. Called by Claude Code hooks
-    # ("working", "waiting", "done", subagent-start, subagent-stop) and by the OpenCode
+    # ("working", "waiting", "done", "ended") and by the OpenCode
     # plugin ("working", "waiting", "done"), which the script treats identically.
     [ -n "$VIDRIO_PANE_ID" ] || exit 0
     case "$VIDRIO_PANE_ID" in *[!A-Za-z0-9-]*) exit 0 ;; esac
     input=$(cat)
     dir="$HOME/.config/vidrio/agent-state"
-    # Subagent events pass the hook input through; the app parses it. $$ keeps names unique.
-    case "$1" in subagent-start|subagent-stop)
-      mkdir -p "$dir/subagents"
-      name="$VIDRIO_PANE_ID.$(date +%s).$$.${1#subagent-}"
-      printf '%s' "$input" > "$dir/subagents/.$name" && mv "$dir/subagents/.$name" "$dir/subagents/$name"
-      exit 0 ;;
-    esac
     if [ "$1" = waiting ]; then
       case "$input" in *idle_prompt*|*"waiting for your input"*) exit 0 ;; esac
     fi
@@ -108,7 +97,8 @@ enum AgentHooks {
     static func removed(_ settings: [String: Any]) -> [String: Any] {
         var result = settings
         guard var hooks = result["hooks"] as? [String: Any] else { return result }
-        for (event, _) in events {
+        // Every event, so hooks an earlier version registered are dropped too.
+        for event in hooks.keys {
             guard let entries = hooks[event] as? [Any] else { continue }
             let kept = entries.filter { !isOurs($0) }
             hooks[event] = kept.isEmpty ? nil : kept

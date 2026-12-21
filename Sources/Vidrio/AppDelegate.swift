@@ -92,9 +92,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func handleConfigChange(_ paths: [String]) {
         AttentionCenter.shared.applyAgentStateFiles(at: paths)
-        if paths.contains(where: { $0.hasPrefix(AgentHooks.subagentDirectory.path) }) {
-            SubagentPanes.shared.applyEventFiles()
-        }
         guard paths.contains(where: { $0.hasSuffix(Self.vidrioSettingsSuffix) }) else { return }
         SettingsStore.shared.reload()
         NotificationCenter.default.post(name: SettingsViewModel.storeDidChange, object: nil)
@@ -362,14 +359,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         palette.show(items: items, placeholder: "Move pane to workspace…", over: window)
     }
 
-    /// Moves `pane` and its subagent panes into workspace `target` with their
-    /// shells alive: the whole window if they are all it holds, otherwise into
-    /// the target's front grid (or a new window there).
+    /// Moves `pane` into workspace `target` with its shell alive: the whole
+    /// window if it is all it holds, otherwise into the target's front grid (or
+    /// a new window there).
     private func move(_ pane: TerminalViewController, from window: TransparentWindow, to target: UUID) {
         guard let source = window.workspaceID, source != target, window.delegate != nil else { return }
         let grid = window.contentViewController as? GridViewController
-        let subagents = grid?.paneControllers.filter { $0 !== pane && $0.subagentParentID == pane.paneID } ?? []
-        guard let grid, grid.paneControllers.count > 1 + subagents.count else {
+        guard let grid, grid.paneControllers.count > 1 else {
             window.workspaceID = target
             activateWorkspace(target)
             removeWorkspaceIfEmpty(source)
@@ -385,23 +381,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             destination = front?.contentViewController as? GridViewController ?? fallback
         }
         guard let detached = grid.detachPane(pane) else { return }
-        let detachedSubagents = subagents.compactMap { grid.detachPane($0) }
         if let destination {
-            if detachedSubagents.isEmpty {
-                destination.adopt(detached, placement: .fill)
-            } else {
-                // Subagents keep their own column, right of the parent's.
-                destination.adopt(
-                    [detached] + detachedSubagents, columnCounts: [1, detachedSubagents.count],
-                    focusedOffset: 0, placement: .right
-                )
-            }
+            destination.adopt(detached, placement: .fill)
             reveal(detached)
         } else {
             // Shown before switching, so activating doesn't open a fresh shell window.
             let newWindow = createWindow(adopting: detached, droppedAt: window.frame, workspaceID: target)
             let newGrid = newWindow.contentViewController as? GridViewController
-            newGrid?.adopt(detachedSubagents, columnCounts: [detachedSubagents.count], focusedOffset: 0, placement: .right)
             activateWorkspace(target)
             // `reveal` can't be used: the grid may not have adopted `detached` yet.
             NSApp.activate(ignoringOtherApps: true)

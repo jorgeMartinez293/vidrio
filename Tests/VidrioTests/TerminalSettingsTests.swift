@@ -131,20 +131,3 @@ struct TerminalSettingsTests {
         #expect(same.swapModifier == .command)
     }
 }
-
-struct SubagentExclusionSettingsTests {
-    @Test func testSubagentExclusionsDefaultAndDecode() throws {
-        #expect(TerminalSettings.defaults.subagentPaneExclusions == ["web-fetch"])
-        let old = try JSONDecoder().decode(TerminalSettings.self, from: Data("{}".utf8))
-        #expect(old.subagentPaneExclusions == ["web-fetch"])
-        let custom = try JSONDecoder().decode(
-            TerminalSettings.self, from: Data(#"{"subagentPaneExclusions":["Explore"]}"#.utf8)
-        )
-        #expect(custom.subagentPaneExclusions == ["Explore"])
-    }
-
-    @Test func testParsesCommaSeparatedAgentTypes() {
-        #expect(TerminalSettings.agentTypes(from: " web-fetch, Explore ,,") == ["web-fetch", "Explore"])
-        #expect(TerminalSettings.agentTypes(from: "") == [])
-    }
-}

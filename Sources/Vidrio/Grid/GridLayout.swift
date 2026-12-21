@@ -75,37 +75,6 @@ enum GridLayout {
         return columns
     }
 
-    /// `columns` with subagent pane `index` placed beside pane `parent`. Only
-    /// side columns made up entirely of `parent`'s subagents (`isSibling`)
-    /// count. Order: a new column right of the parent; the right column while
-    /// it holds fewer than 3; a new column left of the parent; the left column
-    /// while it holds fewer than 3; then whichever is shorter, right on ties.
-    /// Falls back to `appending` if `parent` isn't placed.
-    static func appending(
-        _ index: Int, besideParent parent: Int, to columns: [[Int]], isSibling: (Int) -> Bool
-    ) -> [[Int]] {
-        guard let column = columns.firstIndex(where: { $0.contains(parent) }) else {
-            return appending(index, to: columns)
-        }
-        var columns = columns
-        func side(_ i: Int) -> Int? {
-            columns.indices.contains(i) && columns[i].allSatisfy(isSibling) ? i : nil
-        }
-        let right = side(column + 1), left = side(column - 1)
-        guard let r = right else {
-            columns.insert([index], at: column + 1)
-            return columns
-        }
-        if columns[r].count < 3 {
-            columns[r].append(index)
-        } else if let l = left {
-            columns[columns[l].count < columns[r].count ? l : r].append(index)
-        } else {
-            columns.insert([index], at: column)
-        }
-        return columns
-    }
-
     /// `columns` with panes `indices` placed one after another, exactly as
     /// if each had been added on its own — used when a whole window's panes
     /// are merged into another grid at once.

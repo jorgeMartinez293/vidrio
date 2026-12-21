@@ -29,16 +29,8 @@ struct TerminalSettings: Codable, Equatable {
     /// Color of the ring on panes with unread activity. Nil follows the greeter when
     /// `matchGreeterColors` is on, and is blue otherwise.
     var ringColor: RGBAColor?
-    /// Claude Code subagent types that don't get a pane of their own.
-    var subagentPaneExclusions: [String]
 
     static let defaultScrollbackLines = 10_000
-    static let defaultSubagentPaneExclusions = ["web-fetch"]
-
-    /// Agent types typed as a comma-separated list.
-    static func agentTypes(from text: String) -> [String] {
-        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
 
     // Valid ranges.
     static let scrollbackRange = 0...100_000
@@ -77,8 +69,7 @@ struct TerminalSettings: Codable, Equatable {
         swapModifier: DragModifier = .option,
         scrollbackLines: Int = TerminalSettings.defaultScrollbackLines,
         matchGreeterColors: Bool = false,
-        ringColor: RGBAColor? = nil,
-        subagentPaneExclusions: [String] = TerminalSettings.defaultSubagentPaneExclusions
+        ringColor: RGBAColor? = nil
     ) {
         self.cols = cols
         self.rows = rows
@@ -96,7 +87,6 @@ struct TerminalSettings: Codable, Equatable {
         self.scrollbackLines = scrollbackLines
         self.matchGreeterColors = matchGreeterColors
         self.ringColor = ringColor
-        self.subagentPaneExclusions = subagentPaneExclusions
     }
 
     /// Decodes missing fields to their default value (via `decodeIfPresent`) so
@@ -121,7 +111,6 @@ struct TerminalSettings: Codable, Equatable {
         self.scrollbackLines = try c.decodeIfPresent(Int.self, forKey: .scrollbackLines) ?? d.scrollbackLines
         self.matchGreeterColors = try c.decodeIfPresent(Bool.self, forKey: .matchGreeterColors) ?? d.matchGreeterColors
         self.ringColor = try c.decodeIfPresent(RGBAColor.self, forKey: .ringColor)
-        self.subagentPaneExclusions = try c.decodeIfPresent([String].self, forKey: .subagentPaneExclusions) ?? d.subagentPaneExclusions
         self = self.clamped()
     }
 

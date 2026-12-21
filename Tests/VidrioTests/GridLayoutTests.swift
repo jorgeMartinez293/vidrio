@@ -39,33 +39,6 @@ struct GridLayoutTests {
         #expect(GridLayout.appending(3..<3, to: [[0, 2], [1]]) == [[0, 2], [1]])
     }
 
-    @Test func testSubagentsFillRightThenLeftOfTheirParent() {
-        var subagents: Set<Int> = []
-        var columns = [[0]]
-        var expected: [[[Int]]] = [
-            [[0], [1]], [[0], [1, 2]], [[0], [1, 2, 3]],  // right column, up to 3
-            [[4], [0], [1, 2, 3]],                         // 4th opens the left column
-            [[4, 5], [0], [1, 2, 3]], [[4, 5, 6], [0], [1, 2, 3]],
-            [[4, 5, 6], [0], [1, 2, 3, 7]],                // both full: ties go right
-            [[4, 5, 6, 8], [0], [1, 2, 3, 7]],             // then the shorter left
-        ]
-        for i in 1...8 {
-            subagents.insert(i)
-            columns = GridLayout.appending(i, besideParent: 0, to: columns) { subagents.contains($0) }
-            #expect(columns == expected.removeFirst())
-        }
-    }
-
-    @Test func testSubagentsNeverJoinNeighborColumnsOfOtherPanes() {
-        // Pane 1 in the middle: both neighbors hold other panes.
-        #expect(GridLayout.appending(3, besideParent: 1, to: [[0], [1], [2]]) { _ in false } == [[0], [1], [3], [2]])
-        // Right is a sibling column (full), left is foreign: new column left of the parent.
-        let full = GridLayout.appending(6, besideParent: 1, to: [[0], [1], [3, 4, 5]]) { [3, 4, 5].contains($0) }
-        #expect(full == [[0], [6], [1], [3, 4, 5]])
-        // A rightmost parent gets the new column at the edge.
-        #expect(GridLayout.appending(2, besideParent: 1, to: [[0], [1]]) { _ in false } == [[0], [1], [2]])
-    }
-
     @Test func testPanesFillColumnsWithoutMovingExistingOnes() {
         // 3 -> [0 2] [1]: the third pane goes under the first, the right
         // column stays full height. 5 opens a third column instead of

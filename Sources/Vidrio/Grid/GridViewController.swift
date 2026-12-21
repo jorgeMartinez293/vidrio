@@ -154,26 +154,18 @@ class GridViewController: NSViewController, TerminalHosting {
 
     // MARK: - Pane lifecycle
 
-    /// Adds a pane running a shell, or `command` if given. With `takeFocus` false the
-    /// focused pane keeps the keyboard.
+    /// Adds a pane running a shell and focuses it.
     @discardableResult
-    /// With `subagentOf`, the pane is that pane's subagent and joins the
-    /// subagent column right of it (see `GridLayout.appending(_:besideParent:)`).
-    func addPane(
-        command: ScriptLaunch? = nil, takeFocus: Bool = true, subagentOf parent: TerminalViewController? = nil
-    ) -> TerminalViewController {
+    func addPane() -> TerminalViewController {
         exitZoom()
         let controller = TerminalViewController()
         controller.settings = settings
-        controller.command = command
-        controller.takesFocusOnAppear = takeFocus
-        controller.subagentParentID = parent?.paneID
         // A new pane continues where the focused one is working.
         if panes.indices.contains(focusedIndex) {
             controller.initialDirectory = panes[focusedIndex].controller.currentDirectory
         }
         attach(controller)
-        if takeFocus { focusedIndex = panes.count - 1 }
+        focusedIndex = panes.count - 1
         applyChrome()
 
         // Chrome (corner radius/insets) is set before controller.view is ever
@@ -228,14 +220,7 @@ class GridViewController: NSViewController, TerminalHosting {
         panes.append(Pane(controller: controller, cell: cell, cellBackdrop: cellBackdrop, statusView: statusView))
         guard placingInColumns else { return }
         let index = panes.count - 1
-        if let parentID = controller.subagentParentID,
-           let parent = panes.firstIndex(where: { $0.controller.paneID == parentID }) {
-            columns = GridLayout.appending(index, besideParent: parent, to: columns) {
-                self.panes[$0].controller.subagentParentID == parentID
-            }
-        } else {
-            columns = GridLayout.appending(index, to: columns)
-        }
+        columns = GridLayout.appending(index, to: columns)
     }
 
     /// Puts the status overlay above the terminal, once the terminal is in its cell.

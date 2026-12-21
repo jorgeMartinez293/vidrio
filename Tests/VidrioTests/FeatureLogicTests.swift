@@ -78,15 +78,12 @@ struct AgentHooksTests {
         #expect(try String(contentsOf: settings, encoding: .utf8) == "{broken")
     }
 
-    @Test func testInstallsSubagentEvents() {
-        let merged = AgentHooks.merged([:], scriptPath: "/x/vidrio-agent-state")
-        let hooks = merged["hooks"] as? [String: Any]
-        func command(_ event: String) -> String? {
-            ((hooks?[event] as? [[String: Any]])?.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String
-        }
-        #expect(command("SubagentStart") == "\"/x/vidrio-agent-state\" 'subagent-start'")
-        #expect(command("SubagentStop") == "\"/x/vidrio-agent-state\" 'subagent-stop'")
-        #expect(AgentHooks.isInstalled(in: merged))
+    @Test func testDropsHooksOfEventsNoLongerRegistered() {
+        let old: [String: Any] = ["hooks": ["SubagentStart": [
+            ["hooks": [["type": "command", "command": "\"/x/vidrio-agent-state\" 'subagent-start'"]]],
+        ]]]
+        let merged = AgentHooks.merged(old, scriptPath: "/x/vidrio-agent-state")
+        #expect((merged["hooks"] as? [String: Any])?["SubagentStart"] == nil)
     }
 
     @Test func testOpenCodePluginInstallUninstall() throws {
@@ -137,26 +134,6 @@ struct AgentHooksTests {
         try stdin.fileHandleForWriting.close()
         process.waitUntilExit()
         #expect(process.terminationStatus == 0)
-    }
-
-    @Test func testScriptWritesSubagentEventFiles() throws {
-        let fm = FileManager.default
-        let home = fm.temporaryDirectory.appendingPathComponent("vidrio-tests-\(UUID().uuidString)")
-        try fm.createDirectory(at: home, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: home) }
-        let state = home.appendingPathComponent(".config/vidrio/agent-state")
-        let subagents = state.appendingPathComponent("subagents")
-
-        try runScript("subagent-start", input: #"{"agent_id":"a1"}"#, paneID: "pane-1", home: home)
-        let names = try fm.contentsOfDirectory(atPath: subagents.path)
-        #expect(names.count == 1)
-        let name = try #require(names.first)
-        #expect(name.hasPrefix("pane-1.") && name.hasSuffix(".start"))
-        #expect(try String(contentsOf: subagents.appendingPathComponent(name), encoding: .utf8) == #"{"agent_id":"a1"}"#)
-        #expect(!fm.fileExists(atPath: state.appendingPathComponent("pane-1").path))
-
-        try runScript("subagent-stop", input: "{}", paneID: nil, home: home)
-        #expect(try fm.contentsOfDirectory(atPath: subagents.path).count == 1)
     }
 }
 

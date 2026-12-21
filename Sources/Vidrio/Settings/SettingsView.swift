@@ -6,7 +6,6 @@ struct SettingsView: View {
     private var s: Binding<TerminalSettings> { $viewModel.settings }
 
     /// Kept as typed, so a trailing comma isn't swallowed while the user is still typing.
-    @State private var subagentExclusionsText: String?
 
     /// On/off view of `blurMaterial`. Turning it back on picks the default
     /// material, so the setting still means the same on an older macOS.
@@ -89,17 +88,10 @@ struct SettingsView: View {
                 if let error = viewModel.hooksError {
                     Text(error).font(.caption).foregroundColor(.red)
                 }
-                TextField("Don't open panes for", text: Binding(
-                    get: { subagentExclusionsText ?? viewModel.settings.subagentPaneExclusions.joined(separator: ", ") },
-                    set: {
-                        subagentExclusionsText = $0
-                        viewModel.settings.subagentPaneExclusions = TerminalSettings.agentTypes(from: $0)
-                    }
-                ))
             } header: {
                 Text("Agents")
             } footer: {
-                Text("Adds hooks to ~/.claude/settings.json (a backup is kept next to it) and a plugin to ~/.config/opencode/plugins/, so both Claude Code and OpenCode report their state. Turning this off removes them. Each subagent gets its own pane, except the agent types listed above (comma-separated).")
+                Text("Adds hooks to ~/.claude/settings.json (a backup is kept next to it) and a plugin to ~/.config/opencode/plugins/, so both Claude Code and OpenCode report their state. Turning this off removes them.")
             }
 
             Section {

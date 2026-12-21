@@ -19,7 +19,7 @@ swift build   # quick compile check
 
 - `Sources/Vidrio/`: app entry (`AppDelegate`, `TerminalViewController`, `TransparentWindow`).
 - `Grid/`: tiling layout, drag/merge/tear-off sessions, spring animation (`GridViewController`, `GridLayout`).
-- `Panes/`: agent state, attention center, subagent panes and header, find bar, link detection.
+- `Panes/`: agent state, attention center, find bar, link detection.
 - `Palette/`, `Shortcuts/`, `Settings/`, `Greeter/`, `Themes/`, `Workspaces/`.
 - `Tests/VidrioTests/`: Swift Testing suites. Pure logic (layout, parsing, status) is unit tested; AppKit controllers mostly are not.
 
