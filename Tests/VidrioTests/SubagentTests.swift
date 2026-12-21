@@ -35,30 +35,12 @@ struct SubagentEventTests {
         let second = tracker.stop(agentID: "b")
         let unknown = tracker.stop(agentID: "zzz")
         let reopened = tracker.start(agentID: "a", parentPaneID: "p")
-        #expect(started == 1 && duplicate == nil && startedB == 2)
+        #expect(started && !duplicate && startedB)
         #expect(first?.parentPaneID == "p" && first?.wasLast == false)
         #expect(again == nil)
         #expect(second?.parentPaneID == "p" && second?.wasLast == true)
         #expect(unknown == nil)
-        #expect(reopened == nil)
-    }
-
-    @Test func testCrabRoundRobin() {
-        var tracker = SubagentTracker()
-        let crabs = (1...9).map { tracker.start(agentID: "a\($0)", parentPaneID: "p") }
-        #expect(crabs == Array(1...8) + [1])
-        _ = tracker.forget(parentPaneID: "p")
-        #expect(tracker.start(agentID: "b", parentPaneID: "p") == 2)
-        #expect(tracker.start(agentID: "c", parentPaneID: "q") == 1)
-        #expect(tracker.start(agentID: "c", parentPaneID: "q") == nil)
-    }
-
-    @Test func testCrabNamedByAgentType() {
-        var tracker = SubagentTracker()
-        #expect(tracker.start(agentID: "a", parentPaneID: "p", agentType: "crabs:watson") == 5)
-        #expect(tracker.start(agentID: "b", parentPaneID: "p", agentType: "crabs:watson") == 5)
-        #expect(tracker.start(agentID: "c", parentPaneID: "p", agentType: "Little-John") == 6)
-        #expect(tracker.start(agentID: "d", parentPaneID: "p", agentType: "Explore") == 4)
+        #expect(!reopened)
     }
 
     @Test func testTrackerForgetsEndedParent() {
@@ -147,7 +129,7 @@ struct TranscriptRendererTests {
         #expect(TranscriptRenderer.sanitized("a\u{1B}b\u{7F}c\u{85}d") == "abcd")
     }
 
-    @Test func testDropsPromptNowShownInHeader() {
+    @Test func testSkipsPrompt() {
         #expect(TranscriptRenderer.render(line(["type": "user", "message": ["content": "Find X\nmore"]])).isEmpty)
     }
 }

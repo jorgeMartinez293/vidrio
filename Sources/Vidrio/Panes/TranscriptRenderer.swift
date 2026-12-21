@@ -18,7 +18,7 @@ enum TranscriptRenderer {
         else { return [] }
         switch (json["type"] as? String, message["content"]) {
         case ("user", _ as String):
-            return [] // The prompt is shown in the pane's header.
+            return [] // The prompt is left out of the log.
         case ("assistant", let blocks as [[String: Any]]):
             return blocks.flatMap(assistantLines)
         case ("user", let blocks as [[String: Any]]):
@@ -40,11 +40,6 @@ enum TranscriptRenderer {
         default:
             return []
         }
-    }
-
-    /// A tool call as the log writes it, without styling: `Name(argument)`.
-    static func toolCall(name: String, input: [String: Any]) -> String {
-        "\(sanitized(name))(\(argument(input)))"
     }
 
     private static func argument(_ input: [String: Any]) -> String {

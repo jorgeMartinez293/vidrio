@@ -22,7 +22,6 @@ swift build   # quick compile check
 - `Panes/`: agent state, attention center, subagent panes and header, find bar, link detection.
 - `Palette/`, `Shortcuts/`, `Settings/`, `Greeter/`, `Themes/`, `Workspaces/`.
 - `Tests/VidrioTests/`: Swift Testing suites. Pure logic (layout, parsing, status) is unit tested; AppKit controllers mostly are not.
-- `docs/superpowers/`: design specs and implementation plans.
 
 ## Conventions
 
